@@ -1,0 +1,106 @@
+// 홈: 지역 선택 + 탭(전체/개인/소상공인/기업/소식) + 관심분야 칩 + 검색 + 피드
+// 내 지역의 글이 가장 먼저 (같은 동 → 같은 구 → 같은 시/도 → 그 외), 20개씩 "더보기"로 불러와 데이터를 아껴요.
+import { h, add, fill, icon, debounce, clear } from '../lib/dom.js';
+import { state, TABS } from '../state.js';
+import { getFeed } from '../services/api.js';
+import { postCard } from '../components/postCard.js';
+import { tabbar } from '../components/tabbar.js';
+import { pickRegion } from '../components/regionPicker.js';
+import { loadRegions, regionLabel } from '../lib/regions.js';
+import { friendlyError } from '../lib/errors.js';
+import { go } from '../router.js';
+import { avatarBadge } from '../components/avatarView.js';
+
+const ALL_TABS = [{ id: null, label: '전체' }, ...TABS];
+
+export async function render() {
+  await loadRegions();
+  const f = state.homeFilter || (state.homeFilter = { tab: null, category: null, region: null, query: '' });
+
+  const feed = h('div', { class: 'feed' });
+  const moreWrap = h('div');
+  let items = [];
+  let cursor = null;
+  let loading = false;
+  let done = false;
+  let gen = 0;
+
+  const regionBtn = h('button', { class: 'region-btn', onclick: async () => {
+    const r = await pickRegion({ value: f.region || state.profile.region_code, minLevel: 1, title: '지역 선택', allowAll: true });
+    if (r === undefined) return;
+    f.region = r;
+    reload();
+    drawHead();
+  } });
+  const head = h('div', { class: 'home-head' });
+  const tabsEl = h('div', { class: 'main-tabs', role: 'tablist' });
+  const chipsEl = h('div', { class: 'chips' });
+  const search = h('input', { class: 'input', type: 'search', placeholder: '검색어를 입력하세요', value: f.query, maxlength: 30, 'aria-label': '검색' });
+  search.addEventListener('input', debounce(() => { f.query = search.value.trim(); reload(); }, 450));
+
+  function drawHead() {
+    fill(regionBtn, icon('pin', 20), regionLabel(f.region || state.profile.region_code), icon('chevronDown', 18));
+    fill(head, regionBtn, h('div', { class: 'row gap' },
+      h('button', { class: 'icon-btn', 'aria-label': '내 정보', onclick: () => go('/me') }, avatarBadge(state.profile.avatar, 30))));
+    fill(tabsEl, ...ALL_TABS.map((t) => h('button', { role: 'tab', class: f.tab === t.id ? 'on' : '', onclick: () => { f.tab = t.id; drawHead(); reload(); } }, t.label)));
+    fill(chipsEl, 
+      h('button', { class: `chip ${f.category ? '' : 'sel'}`, onclick: () => { f.category = null; drawHead(); reload(); } }, '전체'),
+      ...state.categories.map((c) => h('button', {
+        class: `chip colored`, style: { background: c.color, opacity: !f.category || f.category === c.id ? 1 : 0.45 },
+        onclick: () => { f.category = f.category === c.id ? null : c.id; drawHead(); reload(); },
+      }, `#${c.name}`)));
+  }
+
+  function skeleton() {
+    return Array.from({ length: 3 }, () => h('div', { class: 'card skeleton', style: { height: '220px' } }));
+  }
+
+  async function loadMore(reset = false) {
+    if (loading || (done && !reset)) return;
+    loading = true;
+    const myGen = gen;
+    try {
+      const rows = await getFeed({ tab: f.tab, category: f.category, region: f.region, query: f.query, cursorRank: cursor?.rank, cursorAt: cursor?.at });
+      if (myGen !== gen) return;
+      if (reset) clear(feed);
+      rows.forEach((p) => add(feed, postCard(p)));
+      items = items.concat(rows);
+      if (rows.length) { const last = rows[rows.length - 1]; cursor = { rank: last.region_rank, at: last.created_at }; }
+      done = rows.length < 20;
+      if (!items.length) add(feed, h('div', { class: 'empty-state' }, h('div', { style: { fontSize: '40px' } }, '📭'), h('p', null, '아직 글이 없어요.'), h('p', null, '첫 홍보 글을 올려 보세요!')));
+    } catch (e) {
+      if (myGen === gen) { clear(feed); add(feed, h('div', { class: 'empty-state' }, friendlyError(e))); }
+    } finally {
+      if (myGen === gen) { loading = false; drawMore(); }
+    }
+  }
+
+  function drawMore() {
+    clear(moreWrap);
+    if (!done && items.length) add(moreWrap, h('button', { class: 'btn ghost loadmore', onclick: () => loadMore() }, '더 보기'));
+  }
+
+  function reload() {
+    gen += 1; items = []; cursor = null; done = false; loading = false;
+    fill(feed, ...skeleton());
+    clear(moreWrap);
+    loadMore(true);
+  }
+
+  // 무한 스크롤 (맨 아래 근처에서 자동 로딩)
+  const onScroll = () => {
+    if (loading || done || !items.length) return;
+    if (window.innerHeight + window.scrollY > document.body.scrollHeight - 600) loadMore();
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  drawHead();
+  reload();
+
+  const el = h('main', { class: 'page' },
+    h('div', { class: 'topbar' }, head, tabsEl),
+    h('div', { class: 'searchbar' }, search),
+    chipsEl,
+    feed, moreWrap, tabbar('home'));
+  return { el, cleanup: () => window.removeEventListener('scroll', onScroll) };
+}

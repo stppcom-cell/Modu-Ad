@@ -1,0 +1,83 @@
+/* 기본 색/글꼴/레이아웃. 색을 바꾸고 싶으면 :root 의 값만 고치면 앱 전체가 바뀌어요. */
+:root {
+  --bg: #f4f2ff;
+  --bg2: #fff1ec;
+  --card: #ffffff;
+  --text: #1f2430;
+  --muted: #6b7280;
+  --line: #ececf3;
+  --primary: #ff7a59;
+  --primary-dark: #e9603e;
+  --primary-soft: #ffe7df;
+  --blue: #6f93e8;
+  --blue-soft: #e8eefc;
+  --mint: #5fcfbf;
+  --danger: #e5484d;
+  --gold: #f6b93b;
+  --radius: 18px;
+  --shadow: 0 6px 20px rgba(80, 70, 140, 0.08);
+  --nav-h: 64px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  color: var(--text);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%) fixed;
+  line-height: 1.5;
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+body.no-scroll { overflow: hidden; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--blue); }
+img, svg { max-width: 100%; }
+h1, h2, h3, p { margin: 0; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.center { text-align: center; }
+.row { display: flex; align-items: center; }
+.row.gap { gap: 10px; }
+.row.between { justify-content: space-between; }
+.col { display: flex; flex-direction: column; }
+.grow { flex: 1; }
+.icon { display: inline-flex; vertical-align: middle; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* 앱 틀: 폰에서는 꽉 차게, PC에서는 가운데 폰 모양 폭으로 */
+#app {
+  position: relative;
+  max-width: 560px;
+  min-height: 100%;
+  margin: 0 auto;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 40px rgba(80, 70, 140, 0.08);
+}
+.page { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 24px); min-height: 100vh; }
+.page.no-nav { padding-bottom: 24px; }
+.pad { padding: 16px; }
+
+.skeleton {
+  background: linear-gradient(90deg, #efeff6 25%, #f8f8fc 50%, #efeff6 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite;
+  border-radius: 12px;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+#splash {
+  position: fixed; inset: 0; display: grid; place-items: center; z-index: 50;
+  background: linear-gradient(180deg, var(--bg), var(--bg2));
+  font-weight: 800; font-size: 22px; color: var(--primary);
+}
+
+@media (min-width: 900px) {
+  body { background: linear-gradient(135deg, #e9e5ff, #ffe9e0) fixed; }
+  #app { box-shadow: 0 10px 60px rgba(80, 70, 140, 0.18); }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

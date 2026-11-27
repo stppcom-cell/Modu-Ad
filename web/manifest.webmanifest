@@ -1,0 +1,15 @@
+{
+  "name": "모두의 광고",
+  "short_name": "모두의 광고",
+  "description": "우리 동네에서 누구나 무료로 홍보하는 지역 기반 광고 플랫폼",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f2ff",
+  "theme_color": "#ff7a59",
+  "lang": "ko",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,107 @@
+// 서버(DB) 기능 호출 모음. 화면 파일에서 직접 DB를 만지지 않고 여기를 통해서만 해요.
+// 수정은 "바뀐 칸만" 보내요 (예: 글 수정 = 내용만, 닉네임 변경 = 닉네임만). 전체를 다시 저장하지 않아요.
+import { sb } from '../lib/supabase.js';
+import { state } from '../state.js';
+
+async function rpc(name, args) {
+  const { data, error } = await sb().rpc(name, args);
+  if (error) throw error;
+  return data;
+}
+
+// ----- 기본 데이터 (앱 시작 때 1번, 작아서 부담 없음) -----
+export async function loadBasics() {
+  const [cat, set] = await Promise.all([
+    sb().from('categories').select('id,name,color').order('sort'),
+    sb().from('app_settings').select('key,value'),
+  ]);
+  if (cat.error) throw cat.error;
+  state.categories = cat.data || [];
+  state.settings = Object.fromEntries((set.data || []).map((r) => [r.key, Number(r.value)]));
+}
+
+// ----- 피드 -----
+export const getFeed = (p) => rpc('get_feed', {
+  p_tab: p.tab ?? null, p_category: p.category ?? null, p_region: p.region ?? null, p_query: p.query ?? null,
+  p_cursor_rank: p.cursorRank ?? null, p_cursor_at: p.cursorAt ?? null, p_limit: 20,
+});
+
+export async function getPost(id) {
+  const rows = await rpc('get_post', { p_id: id });
+  return rows?.[0] || null;
+}
+export const getComments = (postId) => rpc('get_comments', { p_post_id: postId });
+
+// ----- 글 -----
+export const getQuota = () => rpc('get_post_quota');
+export const createPost = (p) => rpc('create_post', {
+  p_tab: p.tab, p_content: p.content, p_category: p.category ?? null, p_region_code: p.region ?? null,
+  p_image_paths: p.imagePaths || [], p_place_name: p.placeName ?? null, p_lat: p.lat ?? null, p_lng: p.lng ?? null,
+  p_reward_level: p.rewardLevel,
+});
+
+// 글 수정: 내용 칸만 보냄 (RLS: 내 글만 수정 가능)
+export async function updatePostContent(id, content) {
+  const { error } = await sb().from('posts').update({ content }).eq('id', id);
+  if (error) throw error;
+}
+export async function deletePost(id) {
+  const { error } = await sb().from('posts').delete().eq('id', id);
+  if (error) throw error;
+}
+export async function listMyPosts() {
+  const { data, error } = await sb().from('posts')
+    .select('id,content,tab,status,image_paths,like_count,comment_count,view_count,created_at')
+    .eq('author_id', state.profile.id).order('created_at', { ascending: false }).limit(50);
+  if (error) throw error;
+  return data;
+}
+
+// ----- 반응 -----
+export const toggleLike = (postId) => rpc('toggle_like', { p_post_id: postId });
+export const viewPost = (postId) => rpc('view_post', { p_post_id: postId });
+
+export async function addComment(postId, content) {
+  const { error } = await sb().from('comments').insert({ post_id: postId, author_id: state.profile.id, content });
+  if (error) throw error;
+}
+export async function deleteComment(id) {
+  const { error } = await sb().from('comments').delete().eq('id', id);
+  if (error) throw error;
+}
+export async function reportPost(postId, reason, detail) {
+  const { error } = await sb().from('reports').insert({ reporter_id: state.profile.id, post_id: postId, reason, detail: detail || null });
+  if (error && !String(error.message).includes('duplicate')) throw error;
+}
+export async function blockUser(userId) {
+  const { error } = await sb().from('blocks').insert({ blocker_id: state.profile.id, blocked_id: userId });
+  if (error && !String(error.message).includes('duplicate')) throw error;
+}
+
+// ----- 포인트 / 프로필 / 아바타 -----
+export const claimLoginBonus = () => rpc('claim_login_bonus');
+export const completeOnboarding = (p) => rpc('complete_onboarding', {
+  p_name: p.name, p_nickname: p.nickname, p_member_type: p.memberType, p_region_code: p.region,
+  p_interests: p.interests, p_avatar: p.avatar, p_referral_code: p.referral || null,
+});
+export const updateProfile = (p) => rpc('update_profile', {
+  p_nickname: p.nickname ?? null, p_member_type: p.memberType ?? null, p_region_code: p.region ?? null, p_interests: p.interests ?? null,
+});
+export const changeAvatar = (avatar) => rpc('change_avatar', { p_avatar: avatar });
+
+export async function listLedger() {
+  const { data, error } = await sb().from('point_ledger').select('delta,reason,created_at').order('created_at', { ascending: false }).limit(30);
+  if (error) throw error;
+  return data;
+}
+export async function referralCount() {
+  const { count, error } = await sb().from('referrals').select('referred_id', { count: 'exact', head: true }).eq('referrer_id', state.profile.id);
+  if (error) throw error;
+  return count || 0;
+}
+
+// ----- 관리자 -----
+export const adminStats = () => rpc('admin_stats');
+export const adminReports = () => rpc('admin_list_reports', { p_limit: 50 });
+export const adminSetStatus = (id, status) => rpc('admin_set_post_status', { p_post_id: id, p_status: status });
+export const adminHandled = (id) => rpc('admin_mark_report_handled', { p_report_id: id });

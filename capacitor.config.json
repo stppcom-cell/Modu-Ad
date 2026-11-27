@@ -1,0 +1,8 @@
+{
+  "appId": "kr.app.modugwanggo",
+  "appName": "모두의 광고",
+  "webDir": "dist",
+  "backgroundColor": "#f4f2ff",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}
