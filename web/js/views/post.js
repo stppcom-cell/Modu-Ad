@@ -8,6 +8,7 @@ import { subbar } from '../components/tabbar.js';
 import { avatarBadge } from '../components/avatarView.js';
 import { avBg } from '../components/postCard.js';
 import { showMiniMap, ATTRIBUTION } from '../components/mapPicker.js';
+import { mapLinks } from '../lib/maplinks.js';
 import { friendlyError } from '../lib/errors.js';
 import { loadRegions } from '../lib/regions.js';
 import { back } from '../router.js';
@@ -116,6 +117,7 @@ export async function render({ params }) {
     const mapEl = post.lat != null ? h('div', null,
       h('div', { class: 'row gap', style: { marginTop: '14px', fontWeight: 700 } }, icon('pin', 18), post.place_name || '위치'),
       h('div', { class: 'mini-map' }),
+      mapLinks(post.lat, post.lng, post.place_name || '').el,
       h('p', { class: 'attribution' }, `지도 ${ATTRIBUTION}`)) : '';
 
     fill(root, 

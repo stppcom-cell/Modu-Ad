@@ -1,6 +1,7 @@
 // 카카오톡처럼 "지도에서 위치 고르기" (무료: OpenStreetMap + Leaflet)
 import { h, add, fill, openSheet, toast, debounce, icon } from '../lib/dom.js';
 import { loadLeaflet } from '../lib/loader.js';
+import { mapLinks } from '../lib/maplinks.js';
 import { currentPosition, searchPlaces, reverseName, DEFAULT_CENTER } from '../services/geo.js';
 
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -30,6 +31,7 @@ export function pickLocation(initial) {
     const searchInput = h('input', { class: 'input', placeholder: '🔍 장소·주소 검색 (예: 해운대역)', type: 'search', maxlength: 40 });
     const results = h('div', { class: 'search-results hidden' });
     const mapBox = h('div', { class: 'map-box' });
+    const links = mapLinks(chosen?.lat, chosen?.lng, chosen?.name);
     const okBtn = h('button', { class: 'btn primary grow', disabled: !chosen, onclick: () => {
       result = { lat: chosen.lat, lng: chosen.lng, name: nameInput.value.trim() };
       ctl.close();
@@ -45,6 +47,7 @@ export function pickLocation(initial) {
         map.setView([lat, lng], Math.max(map.getZoom(), 16));
       }
       okBtn.disabled = false;
+      links.update(chosen.lat, chosen.lng, nameInput.value.trim());
     }
 
     const doSearch = debounce(async () => {
@@ -65,8 +68,8 @@ export function pickLocation(initial) {
     } }, icon('target', 18), '현재 위치');
 
     const body = h('div', { class: 'sheet-body map-pick' },
-      searchInput, results, mapBox,
-      h('p', { class: 'hint' }, '지도를 눌러 핀을 놓거나 핀을 끌어서 옮길 수 있어요.'),
+      searchInput, results, mapBox, links.el,
+      h('p', { class: 'hint' }, '지도를 눌러 핀을 놓거나 핀을 끌어서 옮길 수 있어요. 아래 버튼을 누르면 구글·네이버·카카오 지도에서도 볼 수 있어요.'),
       nameInput,
       h('div', { class: 'row gap' },
         gpsBtn,
