@@ -1,7 +1,7 @@
 // 가입 마법사: ① 이름·닉네임 ② 회원유형 ③ 지역 ④ 관심분야 ⑤ 아바타(+추천코드)
 import { h, add, fill, toast, icon } from '../lib/dom.js';
 import { state, MEMBER_TYPES } from '../state.js';
-import { completeOnboarding } from '../services/api.js';
+import { completeOnboarding, loadBasics } from '../services/api.js';
 import { loadMyProfile, signOut } from '../services/auth.js';
 import { pickRegion } from '../components/regionPicker.js';
 import { avatarEditor } from '../components/avatarEditor.js';
@@ -14,6 +14,10 @@ const NICK_RE = /^[0-9A-Za-z가-힣_]{2,12}$/;
 
 export async function render() {
   await loadRegions();
+  let basicsError = null;
+  if (!state.categories.length) {
+    try { await loadBasics(); } catch (e) { basicsError = e; }
+  }
   const d = {
     name: state.profile?.name || '', nickname: '', memberType: 'personal', region: null,
     interests: [], avatar: randomAvatar(), referral: sessionStorageGet('ref') || '',
@@ -64,8 +68,16 @@ export async function render() {
           icon('pin', 20), h('span', null, label), h('span', { class: 'val' }, icon('chevronRight', 18))),
         nav(() => { step = 3; draw(); }, '다음', !!d.region));
     } else if (step === 3) {
-      add(body, h('h2', null, '관심분야를 골라 주세요'), h('p', { class: 'muted', style: { margin: '6px 0 18px' } }, '최대 8개까지 선택할 수 있어요.'),
-        h('div', { class: 'chips wrap' }, state.categories.map((c) => h('button', {
+      const noList = !state.categories.length;
+      add(body, h('h2', null, '관심분야를 골라 주세요'), h('p', { class: 'muted', style: { margin: '6px 0 18px' } }, '최대 8개까지 선택할 수 있어요. 건너뛰어도 괜찮아요.'),
+        noList ? h('div', { class: 'quota-box' },
+          h('p', null, '관심분야 목록을 불러오지 못했어요.'),
+          h('p', { class: 'small muted', style: { margin: '6px 0' } }, basicsError ? friendlyError(basicsError) : '서버에서 받은 목록이 비어 있어요. (Supabase 에서 all_in_one.sql 을 실행했는지 확인해 주세요)'),
+          h('button', { class: 'btn small primary', onclick: async () => {
+            try { await loadBasics(); basicsError = null; } catch (e) { basicsError = e; }
+            draw();
+          } }, '다시 불러오기'))
+        : h('div', { class: 'chips wrap' }, state.categories.map((c) => h('button', {
           class: `chip outline ${d.interests.includes(c.id) ? 'sel' : ''}`,
           onclick: () => {
             if (d.interests.includes(c.id)) d.interests = d.interests.filter((x) => x !== c.id);

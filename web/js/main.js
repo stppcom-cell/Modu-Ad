@@ -6,6 +6,8 @@ import { loadBasics, claimLoginBonus } from './services/api.js';
 import { loadMyProfile, setupNativeDeepLinks } from './services/auth.js';
 import { route, startRouter, render as rerender } from './router.js';
 import { toast } from './lib/dom.js';
+import { friendlyError } from './lib/errors.js';
+import { signOut } from './services/auth.js';
 
 const app = document.getElementById('app');
 const splash = document.getElementById('splash');
@@ -33,6 +35,17 @@ try {
   const ref = new URLSearchParams(location.search).get('ref');
   if (ref && /^[0-9a-f]{8}$/i.test(ref)) sessionStorage.setItem('ref', ref.toLowerCase());
 } catch { /* 저장소 사용 불가 시 무시 */ }
+
+// 서버 연결 문제 화면 (원인을 숨기지 않고 보여줘요)
+function errorScreen(e) {
+  hideSplash();
+  app.replaceChildren(h('main', { class: 'pad', style: { paddingTop: '60px', textAlign: 'center' } },
+    h('h2', null, '😢 정보를 불러오지 못했어요'),
+    h('p', { style: { margin: '12px 0' } }, friendlyError(e)),
+    h('div', { class: 'row gap', style: { justifyContent: 'center' } },
+      h('button', { class: 'btn primary', onclick: () => location.reload() }, '다시 시도'),
+      h('button', { class: 'btn ghost', onclick: async () => { await signOut().catch(() => {}); location.reload(); } }, '로그아웃'))));
+}
 
 async function guard(path) {
   if (!state.session) return path === '/login' ? null : '/login';
@@ -71,7 +84,10 @@ async function boot() {
   const { data } = await sb().auth.getSession();
   state.session = data.session;
   if (state.session) {
-    try { await Promise.all([loadMyProfile(), loadBasics()]); } catch { toast('정보를 불러오지 못했어요'); }
+    // 내 정보는 꼭 필요하니 실패하면 오류 화면, 기본 목록(관심분야 등)은 실패해도 앱은 열고 각 화면에서 안내/재시도
+    const basics = loadBasics().catch(() => {});
+    try { await loadMyProfile(); } catch (e) { return errorScreen(e); }
+    await basics;
   } else {
     await loadBasics().catch(() => {});
   }
@@ -81,7 +97,10 @@ async function boot() {
     state.session = session;
     if (event === 'SIGNED_IN' && !had) {
       // 구글 로그인 직후: 내 정보와 기본 데이터를 불러오고 화면 새로고침
-      await Promise.all([loadMyProfile().catch(() => {}), loadBasics().catch(() => {})]);
+      // 내 정보는 꼭 필요하니 실패하면 오류 화면, 기본 목록(관심분야 등)은 실패해도 앱은 열고 각 화면에서 안내/재시도
+    const basics = loadBasics().catch(() => {});
+    try { await loadMyProfile(); } catch (e) { return errorScreen(e); }
+    await basics;
       await rerender();
       afterLogin();
     } else if (event === 'SIGNED_OUT') {

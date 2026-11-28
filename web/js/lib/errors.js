@@ -25,12 +25,19 @@ const MESSAGES = {
   image_too_big: '사진 용량이 너무 커요. 다른 사진을 선택해 주세요.',
   image_decode_failed: '이 사진 형식은 열 수 없어요. (JPG/PNG/WebP 권장)',
   not_image: '사진 파일만 올릴 수 있어요.',
+  no_profile: '회원 정보를 찾지 못했어요. 로그아웃 후 다시 로그인해 주세요.',
 };
+
+// 서버(DB) 설정이 아직 안 끝났을 때 나오는 오류들 (Supabase 에서 SQL 을 실행하지 않았거나 일부만 실행한 경우)
+const SETUP_RE = /Could not find the function|PGRST20[2-9]|schema cache|relation .* does not exist|42P01|42883|does not exist/i;
 
 export function friendlyError(e) {
   const msg = (e && (e.message || e.error_description || e.msg)) || String(e || '');
+  const code = e && e.code ? String(e.code) : '';
+  console.error('[앱 오류]', e);                       // 자세한 내용은 F12 → Console 에서 볼 수 있어요
   for (const key of Object.keys(MESSAGES)) if (msg.includes(key)) return MESSAGES[key];
   if (/Failed to fetch|NetworkError|load failed/i.test(msg)) return '인터넷 연결을 확인해 주세요.';
+  if (SETUP_RE.test(msg) || SETUP_RE.test(code)) return '서버(DB) 설정이 아직 끝나지 않았어요. Supabase SQL Editor 에서 all_in_one.sql 을 실행했는지 확인해 주세요.';
   if (/row-level security|permission denied/i.test(msg)) return '권한이 없어요.';
-  return '문제가 생겼어요. 잠시 후 다시 시도해 주세요.';
+  return `문제가 생겼어요. 잠시 후 다시 시도해 주세요.${code ? ` (오류코드 ${code})` : ''}`;
 }
