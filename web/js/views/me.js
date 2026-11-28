@@ -1,10 +1,13 @@
 // 마이: 내 프로필, 프로필 수정, 내 글, 개인정보처리방침, 로그아웃, 회원 탈퇴
 import { h, add, fill, icon, toast, openSheet, confirmDialog, fmtNum, timeAgo } from '../lib/dom.js';
+import { currentStreak, luckyText } from '../lib/points.js';
+import { splitPost } from '../lib/content.js';
+import { thumbUrl } from '../services/storage.js';
 import { state, MEMBER_TYPES, tabLabel } from '../state.js';
 import { updateProfile, listMyPosts } from '../services/api.js';
 import { loadMyProfile, signOut, deleteMyAccount } from '../services/auth.js';
 import { tabbar } from '../components/tabbar.js';
-import { avatarFull } from '../components/avatarView.js';
+import { avatarBadge } from '../components/avatarView.js';
 import { pickRegion } from '../components/regionPicker.js';
 import { loadRegions, regionFull } from '../lib/regions.js';
 import { friendlyError } from '../lib/errors.js';
@@ -15,6 +18,9 @@ export async function render() {
   const p = state.profile;
   const root = h('main', { class: 'page' });
   const myPosts = h('div');
+  const postCount = h('b', null, '–');
+  const tabBody = h('div');
+  let tab = 'posts';
 
   function editProfile() {
     const d = { nickname: p.nickname, memberType: p.member_type, region: p.region_code, interests: [...(p.interests || [])] };
@@ -54,31 +60,52 @@ export async function render() {
     try { await deleteMyAccount(); toast('탈퇴가 완료되었어요. 이용해 주셔서 감사합니다.'); go('/login', { replace: true }); } catch (e) { toast(friendlyError(e)); }
   }
 
-  add(root, 
-    h('div', { class: 'me-head' },
-      h('div', { class: 'av-stage', style: { borderRadius: '24px', margin: '0 auto 10px', maxWidth: '240px' } }, avatarFull(p.avatar, 120)),
-      h('h2', null, p.nickname), h('p', { class: 'muted small' }, `${tabLabel(p.member_type)} · ${regionFull(p.region_code)}`),
-      h('div', { style: { marginTop: '8px' } }, h('span', { class: 'badge' }, `${fmtNum(p.points)} P`))),
+  const settingsMenu = h('div', null,
     h('div', { class: 'menu card' },
       h('button', { onclick: editProfile }, '프로필 수정', icon('chevronRight', 18)),
       h('button', { onclick: () => go('/avatar') }, '아바타 꾸미기', icon('chevronRight', 18)),
       h('button', { onclick: () => go('/rewards') }, '포인트 / 친구 추천', icon('chevronRight', 18)),
       p.is_admin ? h('a', { href: 'admin/index.html' }, '관리자 페이지', icon('chevronRight', 18)) : ''),
-    h('h3', { style: { margin: '18px 16px 4px' } }, '내가 올린 글'), myPosts,
     h('div', { class: 'menu card' },
       h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, '개인정보처리방침', icon('chevronRight', 18)),
       h('a', { href: 'terms.html', target: '_blank', rel: 'noopener' }, '이용약관', icon('chevronRight', 18)),
       h('a', { href: 'delete-account.html', target: '_blank', rel: 'noopener' }, '계정 삭제 안내', icon('chevronRight', 18)),
       h('button', { onclick: async () => { await signOut(); go('/login', { replace: true }); } }, '로그아웃'),
       h('button', { class: 'danger-text', onclick: withdraw }, '회원 탈퇴')),
-    h('p', { class: 'hint center', style: { padding: '8px' } }, '모두의 광고'),
+    h('p', { class: 'hint center', style: { padding: '8px' } }, '모두의 광고'));
+
+  const tabsEl = h('div', { class: 'me-tabs' });
+  function drawTab() {
+    fill(tabsEl,
+      h('button', { class: tab === 'posts' ? 'on' : '', onclick: () => { tab = 'posts'; drawTab(); } }, '내 광고'),
+      h('button', { class: tab === 'settings' ? 'on' : '', onclick: () => { tab = 'settings'; drawTab(); } }, '설정'));
+    fill(tabBody, tab === 'posts' ? myPosts : settingsMenu);
+  }
+
+  add(root,
+    h('div', { class: 'me-head' },
+      h('div', { class: 'me-av' }, avatarBadge(p.avatar, 104, '#e3ebff'),
+        h('button', { class: 'cam', 'aria-label': '아바타 꾸미기', onclick: () => go('/avatar') }, icon('camera', 15))),
+      h('div', { class: 'me-name' }, p.nickname, h('button', { 'aria-label': '프로필 수정', onclick: editProfile }, icon('edit', 16))),
+      h('p', { class: 'muted small' }, `${tabLabel(p.member_type)} · ${regionFull(p.region_code)}`),
+      h('div', { class: 'me-stats' },
+        h('div', null, postCount, h('span', null, '내 광고')),
+        h('div', null, h('b', null, `${fmtNum(p.points)}P`), h('span', null, '보유 포인트')),
+        h('div', null, h('b', null, `${currentStreak(p)}일`), h('span', null, '연속 로그인'))),
+      h('div', { class: 'me-note' }, luckyText())),
+    tabsEl, tabBody,
     tabbar('me'));
+  drawTab();
 
   listMyPosts().then((rows) => {
-    fill(myPosts, ...(rows.length ? rows.map((r) => h('div', { class: 'my-post', onclick: () => go(`/post/${r.id}`) },
-      h('div', { class: 'grow' }, h('div', null, r.content.slice(0, 60)),
-        h('div', { class: 'muted small' }, `${timeAgo(r.created_at)} · 조회 ${r.view_count} · 좋아요 ${r.like_count} · 댓글 ${r.comment_count}${r.status === 'hidden' ? ' · 숨김 처리됨' : ''}`))))
-      : [h('p', { class: 'muted small', style: { padding: '8px 16px' } }, '아직 올린 글이 없어요.')]));
-  }).catch(() => {});
+    postCount.textContent = String(rows.length);
+    fill(myPosts, ...(rows.length ? rows.map((r) => {
+      const { title } = splitPost(r.content);
+      return h('div', { class: 'my-post', onclick: () => go(`/post/${r.id}`) },
+        h('div', { class: 'mp-thumb' }, r.image_paths?.length ? h('img', { src: thumbUrl(r.image_paths[0]), alt: '', loading: 'lazy' }) : null),
+        h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 'mp-title' }, title),
+          h('div', { class: 'muted small' }, `${timeAgo(r.created_at)} · 조회 ${r.view_count} · 좋아요 ${r.like_count} · 댓글 ${r.comment_count}${r.status === 'hidden' ? ' · 숨김 처리됨' : ''}`)));
+    }) : [h('p', { class: 'muted small', style: { padding: '18px 16px' } }, '아직 올린 광고가 없어요. 아래 + 버튼으로 첫 광고를 올려 보세요!')]));
+  }).catch(() => { postCount.textContent = '0'; });
   return { el: root };
 }

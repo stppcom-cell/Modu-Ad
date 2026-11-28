@@ -2,9 +2,9 @@ import { h, add, fill, svgEl } from '../lib/dom.js';
 import { avatarSvg } from '../lib/avatar.js';
 
 /** 동그란 얼굴 아바타 (프로필, 댓글, 글 카드용) */
-export function avatarBadge(av, size = 44, bg = '#e6dcff') {
+export function avatarBadge(av, size = 44, bg = '#e3ebff', mood) {
   const wrap = h('span', { class: 'avatar-wrap', style: { width: `${size}px`, height: `${size}px`, background: bg } });
-  add(wrap, svgEl(avatarSvg(av, { crop: 'head' })));
+  add(wrap, svgEl(avatarSvg(av, { crop: 'head', mood })));
   const svg = wrap.querySelector('svg');
   if (svg) { svg.style.width = '100%'; svg.style.height = '100%'; }
   return wrap;

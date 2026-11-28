@@ -2,7 +2,8 @@
 import { h, add, fill } from './lib/dom.js';
 import { state } from './state.js';
 import { initSupabase, sb } from './lib/supabase.js';
-import { loadBasics, claimLoginBonus } from './services/api.js';
+import { loadBasics } from './services/api.js';
+import { claimAndShow } from './services/loginReward.js';
 import { loadMyProfile, setupNativeDeepLinks } from './services/auth.js';
 import { route, startRouter, render as rerender } from './router.js';
 import { toast } from './lib/dom.js';
@@ -59,8 +60,7 @@ async function afterLogin() {
   if (bonusTried || !state.profile?.onboarded) return;
   bonusTried = true;
   try {
-    const got = await claimLoginBonus();
-    if (got > 0) { await loadMyProfile(); toast(`오늘의 로그인 보너스 +${got}P 🎁`); }
+    await claimAndShow();
   } catch { /* 보너스 실패는 조용히 무시 */ }
 }
 

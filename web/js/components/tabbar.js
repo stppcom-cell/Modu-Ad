@@ -1,20 +1,25 @@
 import { h, icon } from '../lib/dom.js';
-import { state } from '../state.js';
-import { go } from '../router.js';
-import { avatarBadge } from './avatarView.js';
+import { go, currentPath } from '../router.js';
+import { emit } from '../state.js';
+
+// 아래 메뉴: 홈 · 검색 · 등록(+) · 포인트 · 마이
+function onSearch() {
+  if (currentPath().startsWith('/home')) emit('focus-search');
+  else go('/home?search=1');
+}
 
 const ITEMS = [
-  { id: 'home', label: '홈', path: '/home', icon: 'home' },
-  { id: 'rewards', label: '혜택/포인트', path: '/rewards', icon: 'gift' },
-  { id: 'compose', label: '글쓰기', path: '/compose', icon: 'plusCircle', cls: 'write' },
-  { id: 'avatar', label: '아바타', path: '/avatar', icon: null },
-  { id: 'me', label: '마이', path: '/me', icon: 'user' },
+  { id: 'home', label: '홈', icon: 'home', onclick: () => go('/home') },
+  { id: 'search', label: '검색', icon: 'search', onclick: onSearch },
+  { id: 'compose', label: '등록', icon: 'plus', cls: 'write', onclick: () => go('/compose') },
+  { id: 'rewards', label: '포인트', icon: 'gift', onclick: () => go('/rewards') },
+  { id: 'me', label: '마이', icon: 'user', onclick: () => go('/me') },
 ];
 
 export function tabbar(active) {
   return h('nav', { class: 'tabbar', 'aria-label': '메인 메뉴' },
-    ITEMS.map((it) => h('button', { class: `${it.id === active ? 'active' : ''} ${it.cls || ''}`, onclick: () => go(it.path) },
-      it.icon ? icon(it.icon, 26) : h('span', { class: 'av' }, avatarBadge(state.profile?.avatar, 28)),
+    ITEMS.map((it) => h('button', { class: `${it.id === active ? 'active' : ''} ${it.cls || ''}`, onclick: it.onclick, 'aria-label': it.label },
+      it.cls ? h('span', { class: 'plus-circle' }, icon(it.icon, 28)) : icon(it.icon, 25),
       h('span', null, it.label))));
 }
 

@@ -3,4 +3,4 @@ main { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; background: #f
 h1 { font-size: 26px; margin: 0 0 6px; } h2 { font-size: 19px; margin: 32px 0 8px; padding-top: 6px; border-top: 1px solid #ececf3; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; } th, td { border: 1px solid #dfe2f2; padding: 8px 10px; text-align: left; vertical-align: top; } th { background: #f1f3fb; }
 .muted { color: #6b7280; font-size: 14px; } .box { background: #fff7e6; border: 1px solid #ffe0a3; border-radius: 12px; padding: 12px 16px; margin: 14px 0; }
-a { color: #3f66c9; } .btn { display: inline-block; background: #ff7a59; color: #fff; padding: 12px 18px; border-radius: 12px; text-decoration: none; font-weight: 700; }
+a { color: #1f5eff; } .btn { display: inline-block; background: #1f5eff; color: #fff; padding: 12px 18px; border-radius: 12px; text-decoration: none; font-weight: 700; }

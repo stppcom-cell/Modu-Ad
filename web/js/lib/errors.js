@@ -11,7 +11,7 @@ const MESSAGES = {
   invalid_interests: '관심분야는 최대 8개까지 고를 수 있어요.',
   invalid_avatar: '아바타 정보가 올바르지 않아요.',
   premium_item_locked: '아직 갖고 있지 않은 유료 아이템이 포함되어 있어요.',
-  not_enough_points: '포인트가 부족해요.',
+  not_enough_points: '포인트가 부족해요. (글 등록은 100P가 필요해요)',
   invalid_tab: '글을 올릴 탭을 선택해 주세요.',
   invalid_content: '내용을 1~2000자로 입력해 주세요.',
   invalid_category: '카테고리를 다시 선택해 주세요.',

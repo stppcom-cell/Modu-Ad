@@ -1,17 +1,18 @@
 // 혜택/포인트: 내 포인트, 오늘의 미션, 친구 추천, 포인트 내역
 import { h, add, fill, icon, toast, fmtNum, timeAgo } from '../lib/dom.js';
 import { state } from '../state.js';
-import { listLedger, referralCount, claimLoginBonus } from '../services/api.js';
+import { listLedger, referralCount } from '../services/api.js';
+import { claimAndShow } from '../services/loginReward.js';
 import { refreshPoints } from '../services/auth.js';
 import { tabbar } from '../components/tabbar.js';
 import { friendlyError } from '../lib/errors.js';
+import { kstToday, currentStreak, luckyText } from '../lib/points.js';
 
 const REASON = {
   login_bonus: '로그인 보너스', referral_referrer: '친구 추천 보상', referral_welcome: '추천 가입 보상',
-  view_reward: '글 열람 보상', view_reward_paid: '내 글 열람 보상 지급', avatar_change: '아바타 변경', extra_post: '추가 광고 등록',
+  view_reward: '글 열람 보상', view_reward_paid: '내 글 열람 보상 지급', avatar_change: '아바타 변경', extra_post: '광고 등록',
+  signup_bonus: '가입 축하 포인트', login_streak: '연속 로그인 보너스', login_lucky: '🎲 랜덤 당첨 보너스', post_cost: '광고 등록',
 };
-
-const kstToday = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
 export async function render() {
   const s = state.settings;
@@ -23,16 +24,24 @@ export async function render() {
 
   function drawTasks() {
     const claimed = state.profile.last_login_bonus === kstToday();
-    const row = (done, text, pts, action) => h('div', { class: 'task' },
-      h('span', { class: `ok ${done ? '' : 'off'}` }, icon('check', 16)), h('span', null, text),
+    const days = s.streak_days || 7;
+    const streak = currentStreak();
+    const cyc = streak === 0 ? 0 : ((streak - 1) % days) + 1;
+    const row = (done, title, pts, action, sub) => h('div', { class: 'task' },
+      h('span', { class: `ok ${done ? '' : 'off'}` }, icon('check', 16)),
+      h('div', { class: 'grow' }, title, sub || null),
       action || h('span', { class: 'pts' }, pts));
-    fill(tasks, 
-      row(claimed, '로그인하고 포인트 받기', `+${s.login_bonus || 50}P`, claimed ? null : h('button', { class: 'btn small primary', onclick: async () => {
-        try { const got = await claimLoginBonus(); await refreshPoints(); toast(got ? `+${got}P 받았어요!` : '오늘은 이미 받았어요'); drawAll(); } catch (e) { toast(friendlyError(e)); }
-      } }, `+${s.login_bonus || 50}P 받기`)),
-      row(false, '다른 사람의 글 열람하기 (글마다 1번, 하루 최대 ' + (s.daily_view_reward_cap || 10) + '개)', '글별 +α'),
+    fill(tasks,
+      row(claimed, `매일 로그인 +${s.login_bonus || 10}P`, '', claimed ? h('span', { class: 'pts' }, '받음 ✓') : h('button', { class: 'btn small primary', onclick: async () => {
+        try { const r = await claimAndShow(); if (!r?.claimed) toast('오늘은 이미 받았어요'); drawAll(); } catch (e) { toast(friendlyError(e)); }
+      } }, `+${s.login_bonus || 10}P 받기`)),
+      row(cyc === days && claimed, `${days}일 연속 로그인 보너스`, `+${s.streak_bonus || 50}P`, null,
+        h('div', { class: 'streak' }, Array.from({ length: days }, (_, i) => h('i', { class: i + 1 <= cyc ? 'on' : (i + 1 === days ? 'gift' : '') }, i + 1 === days ? '🎁' : String(i + 1))))),
+      row(false, '🎲 로그인 랜덤 보너스', '', h('span', { class: 'pts' }, `${s.lucky_small_bonus || 30}P · ${s.lucky_big_bonus || 100}P`),
+        h('small', null, `하루 1번 추첨: 1/${s.lucky_small_odds || 55} → ${s.lucky_small_bonus || 30}P, 1/${s.lucky_big_odds || 500} → ${s.lucky_big_bonus || 100}P`)),
+      row(false, '다른 사람의 글 열람하기', '글별 +α', null, h('small', null, `글마다 1번, 하루 최대 ${s.daily_view_reward_cap || 10}개`)),
       row(false, '친구 추천하기 (친구도 함께 받아요)', `+${s.referral_bonus || 200}P`),
-      row(false, `광고 등록: ${(s.ad_cooldown_hours || 24) >= 48 ? '이틀' : '하루'}에 1번 무료, 추가 등록은 ${s.extra_post_cost || 100}P`, ''));
+      row(false, `광고 1개 등록 시 ${s.post_cost ?? 100}P 사용`, ''));
   }
 
   function drawAll() {
@@ -48,9 +57,10 @@ export async function render() {
   } }, icon('share', 18), '친구에게 공유하기');
 
   add(root, 
-    h('div', { class: 'topbar' }, h('div', { class: 'title' }, '혜택 / 포인트')),
+    h('div', { class: 'topbar' }, h('div', { class: 'title' }, '포인트')),
     h('div', { class: 'hero-points' }, h('div', { class: 'muted' }, '내 포인트'), pointsEl,
-      h('p', { class: 'small muted' }, '포인트로 광고를 올리고 아바타를 바꿀 수 있어요')),
+      h('p', { class: 'small muted' }, `포인트로 광고를 올리고(1개 ${s.post_cost ?? 100}P) 아바타를 바꿀 수 있어요`),
+      h('div', { class: 'lucky-note' }, luckyText())),
     h('div', { class: 'pad' },
       h('h3', null, '포인트 모으기'), tasks,
       h('h3', { style: { margin: '22px 0 8px' } }, '친구 추천'),

@@ -222,6 +222,8 @@ function cap(rx) {
  */
 export function avatarSvg(raw, opts = {}) {
   const av = sanitizeAvatar(raw);
+  // 기뻐하는 얼굴 (포인트 당첨 팝업용): 웃는 눈 ^ ^ + 활짝 웃는 입 + 볼터치. 저장된 아바타는 바꾸지 않아요.
+  if (opts.mood === 'happy') { av.eye = 6; av.mouth = 5; av.brow = 0; if (!av.blush) av.blush = 1; }
   const { rx, ry } = FACES[av.face];
   const skin = SKIN[av.skin];
   const hairColor = HAIR_COLORS[av.hairColor];

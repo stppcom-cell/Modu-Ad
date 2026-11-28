@@ -12,7 +12,7 @@ export async function showMiniMap(container, lat, lng) {
   const L = await loadLeaflet();
   const map = L.map(container, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, attributionControl: true }).setView([lat, lng], 16);
   L.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(map);
-  L.circleMarker([lat, lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#ff7a59', fillOpacity: 1 }).addTo(map);
+  L.circleMarker([lat, lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#1f5eff', fillOpacity: 1 }).addTo(map);
   return map;
 }
 
@@ -26,9 +26,9 @@ export function pickLocation(initial) {
     let chosen = initial ? { ...initial } : null;
     let map; let marker;
 
-    const nameInput = h('input', { class: 'input', placeholder: '장소 이름 (예: 우리동네 디저트 카페)', maxlength: 80 });
+    const nameInput = h('input', { class: 'input', placeholder: '장소 이름', maxlength: 80 });
     nameInput.value = chosen?.name || '';
-    const searchInput = h('input', { class: 'input', placeholder: '🔍 장소·주소 검색 (예: 해운대역)', type: 'search', maxlength: 40 });
+    const searchInput = h('input', { class: 'input', placeholder: '장소·주소 검색', type: 'search', maxlength: 40 });
     const results = h('div', { class: 'search-results hidden' });
     const mapBox = h('div', { class: 'map-box' });
     const links = mapLinks(chosen?.lat, chosen?.lng, chosen?.name);

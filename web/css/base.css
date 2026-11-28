@@ -1,22 +1,23 @@
 /* 기본 색/글꼴/레이아웃. 색을 바꾸고 싶으면 :root 의 값만 고치면 앱 전체가 바뀌어요. */
 :root {
-  --bg: #f4f2ff;
-  --bg2: #fff1ec;
+  --bg: #f4f7fd;
+  --bg2: #f4f7fd;
   --card: #ffffff;
-  --text: #1f2430;
-  --muted: #6b7280;
-  --line: #ececf3;
-  --primary: #ff7a59;
-  --primary-dark: #e9603e;
-  --primary-soft: #ffe7df;
-  --blue: #6f93e8;
-  --blue-soft: #e8eefc;
-  --mint: #5fcfbf;
+  --text: #17203a;
+  --muted: #6b7690;
+  --line: #e7ecf6;
+  --primary: #1f5eff;
+  --primary-dark: #1546d6;
+  --primary-soft: #e8f0ff;
+  --blue: #1f5eff;
+  --blue-soft: #e8f0ff;
+  --mint: #3ccfb4;
   --danger: #e5484d;
-  --gold: #f6b93b;
+  --gold: #ffc83d;
+  --heart: #f2476a;
   --radius: 18px;
-  --shadow: 0 6px 20px rgba(80, 70, 140, 0.08);
-  --nav-h: 64px;
+  --shadow: 0 4px 16px rgba(31, 70, 170, 0.08);
+  --nav-h: 66px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 }
@@ -26,7 +27,7 @@ html, body { margin: 0; height: 100%; }
 body {
   font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
   color: var(--text);
-  background: linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%) fixed;
+  background: var(--bg);
   line-height: 1.5;
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
@@ -55,8 +56,8 @@ h1, h2, h3, p { margin: 0; }
   max-width: 560px;
   min-height: 100%;
   margin: 0 auto;
-  background: rgba(255, 255, 255, 0.55);
-  box-shadow: 0 0 40px rgba(80, 70, 140, 0.08);
+  background: var(--bg);
+  box-shadow: 0 0 40px rgba(31, 70, 170, 0.08);
 }
 .page { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 24px); min-height: 100vh; }
 .page.no-nav { padding-bottom: 24px; }
@@ -72,12 +73,12 @@ h1, h2, h3, p { margin: 0; }
 
 #splash {
   position: fixed; inset: 0; display: grid; place-items: center; z-index: 50;
-  background: linear-gradient(180deg, var(--bg), var(--bg2));
-  font-weight: 800; font-size: 22px; color: var(--primary);
+  background: var(--bg);
+  font-weight: 900; font-size: 22px; color: var(--primary);
 }
 
 @media (min-width: 900px) {
-  body { background: linear-gradient(135deg, #e9e5ff, #ffe9e0) fixed; }
-  #app { box-shadow: 0 10px 60px rgba(80, 70, 140, 0.18); }
+  body { background: #e8eefb; }
+  #app { box-shadow: 0 10px 60px rgba(31, 70, 170, 0.18); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

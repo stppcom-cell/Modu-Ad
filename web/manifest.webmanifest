@@ -4,8 +4,8 @@
   "description": "우리 동네에서 누구나 무료로 홍보하는 지역 기반 광고 플랫폼",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f4f2ff",
-  "theme_color": "#ff7a59",
+  "background_color": "#f4f7fd",
+  "theme_color": "#1f5eff",
   "lang": "ko",
   "icons": [
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" },

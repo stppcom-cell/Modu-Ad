@@ -1,7 +1,7 @@
 // 홈: 지역 선택 + 탭(전체/개인/소상공인/기업/소식) + 관심분야 칩 + 검색 + 피드
 // 내 지역의 글이 가장 먼저 (같은 동 → 같은 구 → 같은 시/도 → 그 외), 20개씩 "더보기"로 불러와 데이터를 아껴요.
-import { h, add, fill, icon, debounce, clear } from '../lib/dom.js';
-import { state, TABS } from '../state.js';
+import { h, add, fill, icon, debounce, clear, svgEl, fmtNum } from '../lib/dom.js';
+import { state, TABS, on } from '../state.js';
 import { getFeed } from '../services/api.js';
 import { postCard } from '../components/postCard.js';
 import { tabbar } from '../components/tabbar.js';
@@ -9,11 +9,11 @@ import { pickRegion } from '../components/regionPicker.js';
 import { loadRegions, regionLabel } from '../lib/regions.js';
 import { friendlyError } from '../lib/errors.js';
 import { go } from '../router.js';
-import { avatarBadge } from '../components/avatarView.js';
+import { megaphoneSvg } from '../lib/brand.js';
 
 const ALL_TABS = [{ id: null, label: '전체' }, ...TABS];
 
-export async function render() {
+export async function render({ query } = {}) {
   await loadRegions();
   const f = state.homeFilter || (state.homeFilter = { tab: null, category: null, region: null, query: '' });
 
@@ -34,21 +34,22 @@ export async function render() {
   } });
   const head = h('div', { class: 'home-head' });
   const tabsEl = h('div', { class: 'main-tabs', role: 'tablist' });
-  const chipsEl = h('div', { class: 'chips' });
-  const search = h('input', { class: 'input', type: 'search', placeholder: '검색어를 입력하세요', value: f.query, maxlength: 30, 'aria-label': '검색' });
+  const chipsEl = h('div', { class: 'chips cats' });
+  const search = h('input', { class: 'input', type: 'search', placeholder: '찾고 싶은 광고를 검색해 보세요', value: f.query, maxlength: 30, 'aria-label': '검색' });
   search.addEventListener('input', debounce(() => { f.query = search.value.trim(); reload(); }, 450));
 
   function drawHead() {
-    fill(regionBtn, icon('pin', 20), regionLabel(f.region || state.profile.region_code), icon('chevronDown', 18));
-    fill(head, regionBtn, h('div', { class: 'row gap' },
-      h('button', { class: 'icon-btn', 'aria-label': '내 정보', onclick: () => go('/me') }, avatarBadge(state.profile.avatar, 30))));
+    fill(regionBtn, icon('pin', 16), regionLabel(f.region || state.profile.region_code), icon('chevronDown', 16));
+    fill(head,
+      h('span', { class: 'brand' }, svgEl(`<span class="app-logo" style="width:34px;height:34px;border-radius:10px">${megaphoneSvg(22)}</span>`), '모두의 광고'),
+      h('button', { class: 'point-pill', 'aria-label': '내 포인트', onclick: () => go('/rewards') }, h('span', { class: 'coin' }, 'P'), fmtNum(state.profile.points)));
     fill(tabsEl, ...ALL_TABS.map((t) => h('button', { role: 'tab', class: f.tab === t.id ? 'on' : '', onclick: () => { f.tab = t.id; drawHead(); reload(); } }, t.label)));
-    fill(chipsEl, 
-      h('button', { class: `chip ${f.category ? '' : 'sel'}`, onclick: () => { f.category = null; drawHead(); reload(); } }, '전체'),
+    fill(chipsEl,
+      h('button', { class: `chip cat ${f.category ? '' : 'sel'}`, onclick: () => { f.category = null; drawHead(); reload(); } }, '전체'),
       ...state.categories.map((c) => h('button', {
-        class: `chip colored`, style: { background: c.color, opacity: !f.category || f.category === c.id ? 1 : 0.45 },
+        class: `chip cat ${f.category === c.id ? 'sel' : ''}`,
         onclick: () => { f.category = f.category === c.id ? null : c.id; drawHead(); reload(); },
-      }, `#${c.name}`)));
+      }, c.name)));
   }
 
   function skeleton() {
@@ -97,10 +98,15 @@ export async function render() {
   drawHead();
   reload();
 
+  const focusSearch = () => { window.scrollTo(0, 0); search.focus(); };
+  const offFocus = on('focus-search', focusSearch);
+  if (query?.search) setTimeout(focusSearch, 120);
+
   const el = h('main', { class: 'page' },
-    h('div', { class: 'topbar' }, head, tabsEl),
-    h('div', { class: 'searchbar' }, search),
+    h('div', { class: 'topbar' }, head,
+      h('div', { class: 'searchbar' }, h('span', { class: 's-icon' }, icon('search', 18)), search)),
+    h('div', { style: { padding: '0 16px', background: '#fff' } }, regionBtn, tabsEl),
     chipsEl,
     feed, moreWrap, tabbar('home'));
-  return { el, cleanup: () => window.removeEventListener('scroll', onScroll) };
+  return { el, cleanup: () => { window.removeEventListener('scroll', onScroll); offFocus(); } };
 }
