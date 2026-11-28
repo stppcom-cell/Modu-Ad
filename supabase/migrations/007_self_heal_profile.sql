@@ -84,6 +84,9 @@ begin
          region_code = p_region_code, interests = p_interests, avatar = p_avatar, onboarded = true
    where id = v_uid;
 
+  -- 가입 축하 포인트 (기본 100P) - 가입 완료는 한 번만 되므로 한 번만 지급돼요
+  perform public._add_points(v_uid, public.setting_int('signup_bonus', 100), 'signup_bonus');
+
   -- 친구 추천: 한 번만, 본인 코드 불가, 추천인당 최대 v_max 명
   if p_referral_code is not null and btrim(p_referral_code) <> '' then
     select * into v_ref from public.profiles where referral_code = lower(btrim(p_referral_code));

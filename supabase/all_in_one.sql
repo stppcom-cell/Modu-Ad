@@ -459,6 +459,7 @@ returns setof public.profiles language sql stable security definer set search_pa
 $$;
 
 -- 하루 한 번 로그인 보너스 (KST 기준 날짜) --------------------------------------------------
+drop function if exists public.claim_login_bonus();
 create or replace function public.claim_login_bonus()
 returns int language plpgsql security definer set search_path = public as $$
 declare
@@ -515,6 +516,9 @@ begin
      set name = p_name, nickname = p_nickname, member_type = p_member_type,
          region_code = p_region_code, interests = p_interests, avatar = p_avatar, onboarded = true
    where id = v_uid;
+
+  -- 가입 축하 포인트 (기본 100P) - 가입 완료는 한 번만 되므로 한 번만 지급돼요
+  perform public._add_points(v_uid, public.setting_int('signup_bonus', 100), 'signup_bonus');
 
   -- 친구 추천: 한 번만, 본인 코드 불가, 추천인당 최대 v_max 명
   if p_referral_code is not null and btrim(p_referral_code) <> '' then
@@ -582,26 +586,20 @@ begin
   return v_points;
 end $$;
 
--- 무료 등록 가능 여부 -------------------------------------------------------------------------
+-- 글 등록 비용/잔액 확인 (등록 화면 안내용. 실제 검사는 create_post 가 해요) -----------------------------
 create or replace function public.get_post_quota()
 returns json language plpgsql stable security definer set search_path = public as $$
 declare
   v_uid uuid := auth.uid();
-  v_last timestamptz;
   v_points int;
-  v_cd int := public.setting_int('ad_cooldown_hours', 24);
+  v_cost int := public.setting_int('post_cost', 100);
 begin
   if v_uid is null then raise exception 'not_authenticated'; end if;
-  select last_free_post_at, points into v_last, v_points from public.profiles where id = v_uid;
-  return json_build_object(
-    'free_available', v_last is null or v_last + make_interval(hours => v_cd) <= now(),
-    'next_free_at', case when v_last is null then null else v_last + make_interval(hours => v_cd) end,
-    'extra_cost', public.setting_int('extra_post_cost', 100),
-    'points', coalesce(v_points, 0)
-  );
+  select points into v_points from public.profiles where id = v_uid;
+  return json_build_object('cost', v_cost, 'points', coalesce(v_points, 0), 'can_afford', coalesce(v_points, 0) >= v_cost);
 end $$;
 
--- 글 등록: 주기마다 1번은 무료, 그 외에는 포인트 차감. 검사는 전부 서버에서 ----------------------------------
+-- 글 등록: 매번 포인트(기본 100P) 차감. 검사는 전부 서버에서 ----------------------------------
 create or replace function public.create_post(
   p_tab text, p_content text, p_category text, p_region_code text, p_image_paths text[],
   p_place_name text, p_lat double precision, p_lng double precision, p_reward_level int
@@ -609,8 +607,7 @@ create or replace function public.create_post(
 declare
   v_uid uuid := auth.uid();
   v_me public.profiles;
-  v_cd int := public.setting_int('ad_cooldown_hours', 24);
-  v_cost int := public.setting_int('extra_post_cost', 100);
+  v_cost int := public.setting_int('post_cost', 100);
   v_id uuid;
   v_img text;
 begin
@@ -639,11 +636,8 @@ begin
     raise exception 'daily_post_limit';
   end if;
 
-  if v_me.last_free_post_at is null or v_me.last_free_post_at + make_interval(hours => v_cd) <= now() then
-    update public.profiles set last_free_post_at = now() where id = v_uid;
-  else
-    if not public._add_points(v_uid, -v_cost, 'extra_post') then raise exception 'not_enough_points'; end if;
-  end if;
+  -- 글 등록은 항상 포인트가 들어요 (기본 100P, app_settings.post_cost). 잔액이 모자라면 등록 안 됨.
+  if not public._add_points(v_uid, -v_cost, 'post_cost') then raise exception 'not_enough_points'; end if;
 
   insert into public.posts (author_id, tab, content, category, region_code, image_paths, place_name, lat, lng, reward_level)
   values (v_uid, p_tab, p_content, p_category, p_region_code, p_image_paths,
@@ -893,15 +887,24 @@ grant execute on function public.admin_mark_report_handled(uuid) to authenticate
 -- ============================================================
 
 insert into public.app_settings (key, value) values
-  ('login_bonus', '50'),            -- 하루 1번 로그인 보상
+  ('signup_bonus', '100'),          -- 가입 완료 시 1번 지급
+  ('post_cost', '100'),             -- 글 1개 올릴 때 드는 포인트
+  ('login_bonus', '10'),            -- 하루 1번 로그인 보상
+  ('streak_days', '7'),             -- 연속 로그인 보너스 기준 일수
+  ('streak_bonus', '50'),           -- 연속 로그인 달성 시 추가 포인트
+  ('lucky_small_bonus', '30'),      -- 로그인 랜덤 당첨(작은 상) 포인트
+  ('lucky_small_odds', '55'),       -- 1/55 확률
+  ('lucky_big_bonus', '100'),       -- 로그인 랜덤 당첨(큰 상) 포인트
+  ('lucky_big_odds', '500'),        -- 1/500 확률
   ('referral_bonus', '200'),        -- 친구 추천 시 추천인/가입자 각각
   ('referral_max', '30'),           -- 한 사람이 추천으로 받을 수 있는 최대 인원
   ('view_reward_unit', '10'),       -- 열람 보상 1단계당 포인트 (3단계 = 30P)
   ('daily_view_reward_cap', '10'),  -- 하루에 열람 보상을 받을 수 있는 글 수
-  ('ad_cooldown_hours', '24'),      -- 무료 광고 등록 주기(시간). 48 로 바꾸면 이틀에 한 번
-  ('extra_post_cost', '100'),       -- 무료 주기 전에 추가로 올릴 때 드는 포인트
   ('avatar_change_cost', '150')     -- 가입 후 아바타 변경 비용
 on conflict (key) do update set value = excluded.value;
+
+-- 예전 무료 주기 설정은 더 이상 쓰지 않아요
+delete from public.app_settings where key in ('ad_cooldown_hours', 'extra_post_cost');
 
 insert into public.categories (id, name, color, sort) values
   ('food',    '맛집',        '#ff7a59', 1),
@@ -913,11 +916,13 @@ insert into public.categories (id, name, color, sort) values
   ('car',     '자동차',      '#5b7cfa', 7),
   ('hobby',   '취미/여가',   '#f06292', 8),
   ('pet',     '반려동물',    '#f2a65a', 9),
-  ('life',    '생활/중고',   '#f59f45', 10),
+  ('life',    '생활용품',    '#f59f45', 10),
   ('beauty',  '뷰티/미용',   '#ec7fb0', 11),
   ('edu',     '교육/과외',   '#7e8ce0', 12),
   ('health',  '운동/건강',   '#4cc38a', 13),
-  ('shop',    '쇼핑',        '#e8836b', 14)
+  ('shop',    '쇼핑',        '#e8836b', 14),
+  ('service', '서비스',      '#3b82f6', 15),
+  ('etc',     '기타',        '#94a3b8', 16)
 on conflict (id) do update set name = excluded.name, color = excluded.color, sort = excluded.sort;
 
 -- 아바타 부품 목록 (지금은 전부 무료. 유료로 바꾸려면 is_premium=true, price_points/price_won 설정)
@@ -1408,6 +1413,9 @@ begin
          region_code = p_region_code, interests = p_interests, avatar = p_avatar, onboarded = true
    where id = v_uid;
 
+  -- 가입 축하 포인트 (기본 100P) - 가입 완료는 한 번만 되므로 한 번만 지급돼요
+  perform public._add_points(v_uid, public.setting_int('signup_bonus', 100), 'signup_bonus');
+
   -- 친구 추천: 한 번만, 본인 코드 불가, 추천인당 최대 v_max 명
   if p_referral_code is not null and btrim(p_referral_code) <> '' then
     select * into v_ref from public.profiles where referral_code = lower(btrim(p_referral_code));
@@ -1420,3 +1428,61 @@ begin
     end if;
   end if;
 end $$;
+-- ============================================================
+-- 008_points_v2.sql : 새 포인트 규칙
+--   가입 100P · 글 등록 100P · 매일 로그인 10P · 7일 연속 +50P
+--   로그인 랜덤 보너스: 1/55 확률 30P, 1/500 확률 100P  (하루 1번 추첨)
+-- 숫자는 app_settings 에서 바꿀 수 있어요. 추첨은 서버가 하므로 앱을 조작해도 바꿀 수 없어요.
+-- ============================================================
+
+alter table public.profiles add column if not exists login_streak int not null default 0;
+
+-- 하루 한 번 로그인 보너스 (KST 기준). 결과를 JSON 으로 돌려줘요.
+drop function if exists public.claim_login_bonus();
+create or replace function public.claim_login_bonus()
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_me public.profiles;
+  v_today date := public.kst_today();
+  v_base int := public.setting_int('login_bonus', 10);
+  v_days int := greatest(public.setting_int('streak_days', 7), 1);
+  v_sbonus int := public.setting_int('streak_bonus', 50);
+  v_small int := public.setting_int('lucky_small_bonus', 30);
+  v_small_odds int := greatest(public.setting_int('lucky_small_odds', 55), 1);
+  v_big int := public.setting_int('lucky_big_bonus', 100);
+  v_big_odds int := greatest(public.setting_int('lucky_big_odds', 500), 1);
+  v_streak int;
+  v_streak_bonus int := 0;
+  v_lucky int := 0;
+  u double precision;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  select * into v_me from public.profiles where id = v_uid and onboarded for update;
+  if not found then return json_build_object('claimed', false, 'total', 0, 'streak', 0); end if;
+  if v_me.last_login_bonus is not null and v_me.last_login_bonus >= v_today then
+    return json_build_object('claimed', false, 'total', 0, 'streak', v_me.login_streak);
+  end if;
+
+  v_streak := case when v_me.last_login_bonus = v_today - 1 then v_me.login_streak + 1 else 1 end;
+  update public.profiles set last_login_bonus = v_today, login_streak = v_streak where id = v_uid;
+
+  perform public._add_points(v_uid, v_base, 'login_bonus');
+  if v_streak % v_days = 0 then
+    v_streak_bonus := v_sbonus;
+    perform public._add_points(v_uid, v_streak_bonus, 'login_streak');
+  end if;
+
+  -- 랜덤 추첨 (하루 1번): 큰 상 1/500 → 100P, 작은 상 1/55 → 30P
+  u := random();
+  if u < 1.0 / v_big_odds then v_lucky := v_big;
+  elsif u < 1.0 / v_big_odds + 1.0 / v_small_odds then v_lucky := v_small;
+  end if;
+  if v_lucky > 0 then perform public._add_points(v_uid, v_lucky, 'login_lucky'); end if;
+
+  return json_build_object('claimed', true, 'base', v_base, 'streak', v_streak,
+    'streak_bonus', v_streak_bonus, 'lucky', v_lucky, 'total', v_base + v_streak_bonus + v_lucky);
+end $$;
+
+revoke execute on function public.claim_login_bonus() from public, anon;
+grant execute on function public.claim_login_bonus() to authenticated;

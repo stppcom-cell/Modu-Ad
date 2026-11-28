@@ -70,6 +70,7 @@ returns setof public.profiles language sql stable security definer set search_pa
 $$;
 
 -- 하루 한 번 로그인 보너스 (KST 기준 날짜) --------------------------------------------------
+drop function if exists public.claim_login_bonus();
 create or replace function public.claim_login_bonus()
 returns int language plpgsql security definer set search_path = public as $$
 declare
@@ -126,6 +127,9 @@ begin
      set name = p_name, nickname = p_nickname, member_type = p_member_type,
          region_code = p_region_code, interests = p_interests, avatar = p_avatar, onboarded = true
    where id = v_uid;
+
+  -- 가입 축하 포인트 (기본 100P) - 가입 완료는 한 번만 되므로 한 번만 지급돼요
+  perform public._add_points(v_uid, public.setting_int('signup_bonus', 100), 'signup_bonus');
 
   -- 친구 추천: 한 번만, 본인 코드 불가, 추천인당 최대 v_max 명
   if p_referral_code is not null and btrim(p_referral_code) <> '' then
@@ -193,26 +197,20 @@ begin
   return v_points;
 end $$;
 
--- 무료 등록 가능 여부 -------------------------------------------------------------------------
+-- 글 등록 비용/잔액 확인 (등록 화면 안내용. 실제 검사는 create_post 가 해요) -----------------------------
 create or replace function public.get_post_quota()
 returns json language plpgsql stable security definer set search_path = public as $$
 declare
   v_uid uuid := auth.uid();
-  v_last timestamptz;
   v_points int;
-  v_cd int := public.setting_int('ad_cooldown_hours', 24);
+  v_cost int := public.setting_int('post_cost', 100);
 begin
   if v_uid is null then raise exception 'not_authenticated'; end if;
-  select last_free_post_at, points into v_last, v_points from public.profiles where id = v_uid;
-  return json_build_object(
-    'free_available', v_last is null or v_last + make_interval(hours => v_cd) <= now(),
-    'next_free_at', case when v_last is null then null else v_last + make_interval(hours => v_cd) end,
-    'extra_cost', public.setting_int('extra_post_cost', 100),
-    'points', coalesce(v_points, 0)
-  );
+  select points into v_points from public.profiles where id = v_uid;
+  return json_build_object('cost', v_cost, 'points', coalesce(v_points, 0), 'can_afford', coalesce(v_points, 0) >= v_cost);
 end $$;
 
--- 글 등록: 주기마다 1번은 무료, 그 외에는 포인트 차감. 검사는 전부 서버에서 ----------------------------------
+-- 글 등록: 매번 포인트(기본 100P) 차감. 검사는 전부 서버에서 ----------------------------------
 create or replace function public.create_post(
   p_tab text, p_content text, p_category text, p_region_code text, p_image_paths text[],
   p_place_name text, p_lat double precision, p_lng double precision, p_reward_level int
@@ -220,8 +218,7 @@ create or replace function public.create_post(
 declare
   v_uid uuid := auth.uid();
   v_me public.profiles;
-  v_cd int := public.setting_int('ad_cooldown_hours', 24);
-  v_cost int := public.setting_int('extra_post_cost', 100);
+  v_cost int := public.setting_int('post_cost', 100);
   v_id uuid;
   v_img text;
 begin
@@ -250,11 +247,8 @@ begin
     raise exception 'daily_post_limit';
   end if;
 
-  if v_me.last_free_post_at is null or v_me.last_free_post_at + make_interval(hours => v_cd) <= now() then
-    update public.profiles set last_free_post_at = now() where id = v_uid;
-  else
-    if not public._add_points(v_uid, -v_cost, 'extra_post') then raise exception 'not_enough_points'; end if;
-  end if;
+  -- 글 등록은 항상 포인트가 들어요 (기본 100P, app_settings.post_cost). 잔액이 모자라면 등록 안 됨.
+  if not public._add_points(v_uid, -v_cost, 'post_cost') then raise exception 'not_enough_points'; end if;
 
   insert into public.posts (author_id, tab, content, category, region_code, image_paths, place_name, lat, lng, reward_level)
   values (v_uid, p_tab, p_content, p_category, p_region_code, p_image_paths,
