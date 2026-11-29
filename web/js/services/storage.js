@@ -12,6 +12,32 @@ export const publicUrl = (path) => `${state.config.SUPABASE_URL}/storage/v1/obje
 export const thumbPath = (path) => path.replace(/\.(webp|jpg)$/, '_t.$1');
 export const thumbUrl = (path) => publicUrl(thumbPath(path));
 
+/**
+ * 사진 태그 만들기. 불러오기에 실패하면 자동으로 다른 크기(썸네일↔원본)로 한 번 더 시도하고,
+ * 그래도 안 되면 깨진 그림 대신 "사진을 불러오지 못했어요" 칸을 보여줘요. (눌러서 다시 시도 가능)
+ * @param {string} path  DB 에 저장된 사진 경로 (큰 사진)
+ * @param {{thumb?: boolean, eager?: boolean, alt?: string}} o
+ */
+export function photoImg(path, { thumb = false, eager = false, alt = '' } = {}) {
+  const urls = thumb ? [thumbUrl(path), publicUrl(path)] : [publicUrl(path), thumbUrl(path)];
+  const img = document.createElement('img');
+  let i = 0;
+  img.alt = alt;
+  img.decoding = 'async';
+  img.loading = eager ? 'eager' : 'lazy';
+  img.referrerPolicy = 'no-referrer';
+  img.addEventListener('error', () => {
+    i += 1;
+    if (i < urls.length) { img.src = urls[i]; return; }
+    img.classList.add('img-failed');
+    img.alt = '사진을 불러오지 못했어요 (눌러서 다시 시도)';
+    img.src = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect width='400' height='300' fill='%23eef3ff'/%3E%3Ctext x='200' y='155' font-size='18' text-anchor='middle' fill='%236b7690' font-family='sans-serif'%3E사진을 불러오지 못했어요%3C/text%3E%3C/svg%3E";
+    img.addEventListener('click', (e) => { if (!img.classList.contains('img-failed')) return; e.stopPropagation(); img.classList.remove('img-failed'); i = 0; img.src = `${urls[0]}?r=${Date.now()}`; }, { once: true });
+  });
+  img.src = urls[0];
+  return img;
+}
+
 /** 사진 여러 장을 줄여서(큰 것+썸네일) 올리고, DB에 저장할 경로 목록을 돌려줘요 */
 export async function uploadImages(files, onProgress) {
   const uid = state.profile.id;

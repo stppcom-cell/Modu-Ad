@@ -1,6 +1,6 @@
 import { h, icon, fmtNum, toast } from '../lib/dom.js';
 import { avatarBadge } from './avatarView.js';
-import { thumbUrl } from '../services/storage.js';
+import { photoImg } from '../services/storage.js';
 import { go } from '../router.js';
 import { state, categoryById, tabLabel } from '../state.js';
 import { toggleLike } from '../services/api.js';
@@ -38,13 +38,17 @@ export function postCard(p, { onChanged } = {}) {
   });
 
   const badge = h('span', { class: 'tag-badge' }, badgeText(p));
-  const reward = p.reward_level > 0 ? h('span', { class: 'badge reward', title: '이 글을 열람하면 받는 포인트' }, `+${p.reward_level * (state.settings.view_reward_unit || 10)}P`) : null;
+  const rewardP = p.reward_level > 0 ? p.reward_level * (state.settings.view_reward_unit || 10) : 0;
+  // 사진 위에 크게: "누르면 +30P" (사진이 없는 글은 아래 줄에 작게)
+  const rewardOnPhoto = rewardP ? h('span', { class: 'reward-chip' }, icon('gift', 14), `눌러서 +${rewardP}P`) : null;
+  const reward = rewardP && !photos.length ? h('span', { class: 'badge reward', title: '이 글을 열람하면 받는 포인트' }, `+${rewardP}P`) : null;
 
   return h('article', { class: 'card post-card', onclick: () => go(`/post/${p.id}`), tabindex: 0 },
     photos.length
       ? h('div', { class: 'cover' },
-        h('img', { src: thumbUrl(photos[0]), alt: '', loading: 'lazy', decoding: 'async' }),
+        photoImg(photos[0], { thumb: true }),
         badge,
+        rewardOnPhoto,
         photos.length > 1 ? h('span', { class: 'count' }, `1/${photos.length}`) : null)
       : null,
     h('div', { class: 'info' },

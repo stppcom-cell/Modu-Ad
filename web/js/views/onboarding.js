@@ -103,7 +103,7 @@ export async function render() {
       add(body, h('h2', null, '나만의 아바타 만들기'), h('p', { class: 'muted', style: { margin: '6px 0 12px' } }, '가입할 때는 무료! 이후 변경은 포인트로 할 수 있어요.'),
         editor.el,
         h('div', { class: 'row gap', style: { margin: '12px 0' } }, h('button', { class: 'btn ghost grow', onclick: () => editor.randomize() }, icon('dice', 18), '랜덤 생성')),
-        h('div', { class: 'field' }, h('label', null, '추천코드 (선택)'), ref, h('span', { class: 'hint' }, '친구 코드를 입력하면 둘 다 포인트를 받아요.')),
+        h('div', { class: 'field' }, h('label', null, '추천코드 (선택)'), ref, h('span', { class: 'hint' }, '친구 코드를 입력하면 가입 선물 외에 500P를 더 받아요. (추천한 친구는 1000P)')),
         h('div', { class: 'row gap' }, h('button', { class: 'btn ghost', onclick: () => { d.avatar = editor.value; step = 3; draw(); } }, '이전'), finish));
     }
   }

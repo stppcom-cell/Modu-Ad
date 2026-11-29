@@ -40,7 +40,7 @@ export async function render() {
       row(false, '🎲 출석체크 랜덤 보너스', '', h('span', { class: 'pts' }, '30P · 100P'),
         h('small', null, '출석체크할 때 작은 확률로 30P, 아주 드물게 100P!')),
       row(false, '다른 사람의 글 열람하기', '글별 +α', null, h('small', null, `글마다 1번, 하루 최대 ${s.daily_view_reward_cap || 10}개`)),
-      row(false, '친구 추천하기 (친구도 함께 받아요)', `+${s.referral_bonus || 200}P`),
+      row(false, '친구 추천하기', `+${s.referral_referrer_bonus || 1000}P`, null, h('small', null, `추천한 나 ${s.referral_referrer_bonus || 1000}P · 추천코드로 가입한 친구 ${s.referral_new_bonus || 500}P`)),
       row(false, `광고 1개 등록 시 ${s.post_cost ?? 100}P 사용`, ''));
   }
 
@@ -53,7 +53,7 @@ export async function render() {
   const code = state.profile.referral_code;
   const shareUrl = `${state.config.APP_URL || location.origin + location.pathname}?ref=${code}`;
   const shareBtn = h('button', { class: 'btn primary block', onclick: async () => {
-    const text = `모두의 광고에서 무료로 홍보해요! 추천코드 ${code} 를 입력하면 우리 둘 다 포인트를 받아요 🎁`;
+    const text = `모두의 광고에서 무료로 홍보해요! 추천코드 ${code} 를 입력하고 가입하면 ${s.referral_new_bonus || 500}P를 받아요 🎁`;
     try { if (navigator.share) await navigator.share({ title: '모두의 광고', text, url: shareUrl }); else { await navigator.clipboard.writeText(`${text}\n${shareUrl}`); toast('초대 문구를 복사했어요'); } } catch { /* 취소 */ }
   } }, icon('share', 18), '친구에게 공유하기');
 

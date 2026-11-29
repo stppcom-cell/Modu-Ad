@@ -3,7 +3,7 @@ import { h, add, fill, icon, toast, timeAgo, fmtNum, openSheet, confirmDialog, c
 import { state } from '../state.js';
 import * as api from '../services/api.js';
 import { refreshPoints } from '../services/auth.js';
-import { publicUrl, removePostImages } from '../services/storage.js';
+import { photoImg, removePostImages } from '../services/storage.js';
 import { subbar } from '../components/tabbar.js';
 import { avatarBadge } from '../components/avatarView.js';
 import { avBg, badgeText } from '../components/postCard.js';
@@ -21,6 +21,7 @@ export async function render({ params }) {
   const root = h('main', { class: 'page no-nav detail' });
   add(root, subbar('글 보기'), h('div', { class: 'pad' }, h('div', { class: 'skeleton', style: { height: '260px' } })));
   let map;
+  const cleanups = [];
 
   (async () => {
     let post;
@@ -123,8 +124,15 @@ export async function render({ params }) {
     drawContent();
     const imgs = post.image_paths || [];
     const pager = imgs.length > 1 ? h('span', { class: 'pager' }, `1/${imgs.length}`) : null;
-    const strip = imgs.length ? h('div', { class: 'detail-photos' }, imgs.map((p) => h('img', { src: publicUrl(p), alt: '첨부 사진', loading: 'lazy', decoding: 'async' }))) : null;
-    if (strip && pager) strip.addEventListener('scroll', () => { pager.textContent = `${Math.round(strip.scrollLeft / strip.clientWidth) + 1}/${imgs.length}`; }, { passive: true });
+    // 사진은 세로로 쭉 이어서(꽉 찬 폭) 내려가며 보고, 그 아래로 글이 이어져요
+    const strip = imgs.length ? h('div', { class: 'detail-photos' }, imgs.map((p, i) => photoImg(p, { eager: i === 0, alt: `첨부 사진 ${i + 1}` }))) : null;
+    if (strip && pager && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((en) => { if (en.isIntersecting && en.intersectionRatio >= 0.5) pager.textContent = `${[...strip.children].indexOf(en.target) + 1}/${imgs.length}`; });
+      }, { threshold: [0.5] });
+      [...strip.children].forEach((c) => io.observe(c));
+      cleanups.push(() => io.disconnect());
+    }
     const mapEl = post.lat != null ? h('div', null,
       h('div', { class: 'd-h', style: { marginTop: '20px' } }, '위치'),
       h('div', { class: 'd-place' }, icon('pin', 18), post.place_name || '지도에서 선택한 위치'),
@@ -133,10 +141,11 @@ export async function render({ params }) {
       h('p', { class: 'attribution' }, `지도 ${ATTRIBUTION}`)) : '';
     bodyWrap = h('div', null, h('div', { class: 'd-h' }, '상세 설명'), contentEl);
     drawContent();
-    const ask = h('button', { class: 'btn primary', onclick: () => { input.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => input.focus(), 350); } }, icon('comment', 20), '댓글로 문의하기');
 
     const detailHead = imgs.length
-      ? h('div', { class: 'hero' }, strip, h('button', { class: 'icon-btn hero-btn l', 'aria-label': '뒤로가기', onclick: () => back() }, icon('back', 22)), menuBtn, pager)
+      ? h('div', { class: 'hero' },
+        h('div', { class: 'hero-bar' }, h('button', { class: 'icon-btn hero-btn l', 'aria-label': '뒤로가기', onclick: () => back() }, icon('back', 22)), menuBtn, pager),
+        strip)
       : subbar('글 보기', { right: menuBtn });
 
     fill(root,
@@ -154,8 +163,7 @@ export async function render({ params }) {
         mapEl,
         h('div', { class: 'd-h', style: { marginTop: '22px' } }, '댓글'),
         commentsBox,
-        h('div', { class: 'comment-form' }, input, sendBtn)),
-      h('div', { class: 'cta-bar' }, ask));
+        h('div', { class: 'comment-form' }, input, sendBtn)));
 
     if (post.lat != null) {
       const box = root.querySelector('.mini-map');
@@ -164,5 +172,5 @@ export async function render({ params }) {
     loadComments();
   })();
 
-  return { el: root, cleanup: () => { try { map?.remove(); } catch { /* 이미 정리됨 */ } } };
+  return { el: root, cleanup: () => { cleanups.forEach((f) => f()); try { map?.remove(); } catch { /* 이미 정리됨 */ } } };
 }

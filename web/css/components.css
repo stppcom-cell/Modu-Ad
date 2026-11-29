@@ -121,3 +121,11 @@
 /* 홈 상단 배너 (큰 화면에서만) */
 .hero-banner { display: none; }
 .btn.white { background: #fff; color: var(--primary-dark); }
+
+/* 별점: 선택한 단계까지 노랗게 채워져요 (옵션 줄의 파란 아이콘 색이 덮어쓰지 못하게 inherit) */
+.star-row .icon { color: inherit; }
+.star-row button { color: #d3d9ea; transition: transform .12s, color .12s; }
+.star-row button.on { color: var(--gold); }
+.star-row button:active { transform: scale(1.25); }
+.star-row svg { fill: currentColor; stroke: currentColor; }
+.star-label { font-weight: 800; color: #a86a00; font-size: 13px; margin-left: 6px; }

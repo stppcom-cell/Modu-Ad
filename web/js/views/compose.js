@@ -69,7 +69,9 @@ export async function render() {
     const cat = categoryById(d.category);
     const stars = starSelector(d.rewardLevel, (v) => { d.rewardLevel = v; drawCost(); });
     const note = h('p', { class: 'hint' });
+    const starLabel = h('span', { class: 'star-label' });
     function drawCost() {
+      starLabel.textContent = d.rewardLevel ? `${d.rewardLevel}단계 · ${d.rewardLevel * unit}P` : '없음';
       note.textContent = d.rewardLevel === 0
         ? '열람 보상 없음: 사람들이 글을 읽어도 내 포인트가 줄지 않아요.'
         : `읽는 사람이 ${d.rewardLevel * unit}P를 받아요 (내 포인트에서 차감, 잔액이 없으면 보상 없이 노출만 돼요).`;
@@ -90,7 +92,7 @@ export async function render() {
         if (r) { d.region = r; drawOptions(); }
       } }, icon('target', 20), h('span', null, '노출 지역'), h('span', { class: 'val' }, regionFull(d.region))),
       h('div', { class: 'opt-row', style: { flexWrap: 'wrap' } },
-        icon('star', 20), h('span', null, '열람 보상 별점'), h('span', { class: 'val' }, stars),
+        icon('star', 20), h('span', null, '열람 보상 별점'), h('span', { class: 'val' }, stars, starLabel),
         h('div', { style: { width: '100%', fontWeight: 400 } }, note)));
   }
 

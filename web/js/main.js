@@ -11,7 +11,9 @@ import { signOut } from './services/auth.js';
 
 const app = document.getElementById('app');
 const splash = document.getElementById('splash');
-const hideSplash = () => splash?.remove();
+// 스플래시(앱 아이콘 화면)는 최소 0.9초 보여줘요
+const splashStart = Date.now();
+const hideSplash = () => setTimeout(() => splash?.remove(), Math.max(0, 900 - (Date.now() - splashStart)));
 
 route('/login', () => import('./views/login.js'));
 route('/onboarding', () => import('./views/onboarding.js'));

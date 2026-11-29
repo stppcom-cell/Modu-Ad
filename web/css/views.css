@@ -68,14 +68,15 @@
 .loadmore { display: block; margin: 4px auto 16px; }
 
 /* 글 상세 */
-.detail { background: #fff; min-height: 100vh; padding-bottom: calc(86px + var(--safe-b)); }
+.detail { background: #fff; min-height: 100vh; padding-bottom: calc(24px + var(--safe-b)); }
 .hero { position: relative; background: #0b1020; }
-.detail-photos { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-.detail-photos::-webkit-scrollbar { display: none; }
-.detail-photos img { width: 100%; flex: none; scroll-snap-align: center; aspect-ratio: 4 / 3; max-height: 62vh; object-fit: cover; }
+.detail-photos { display: block; }
+.detail-photos img { display: block; width: 100%; height: auto; min-height: 220px; background: #0b1020; }
+.detail-photos img.img-failed { object-fit: contain; min-height: 260px; }
+.hero-bar { position: sticky; top: 0; height: 0; z-index: 8; }
 .hero .hero-btn { position: absolute; top: calc(12px + var(--safe-t)); width: 38px; height: 38px; border-radius: 50%; background: #0000006b; color: #fff; border: 0; display: grid; place-items: center; font-weight: 900; backdrop-filter: blur(4px); }
 .hero .hero-btn.l { left: 12px; } .hero .hero-btn.r { right: 12px; }
-.hero .pager { position: absolute; right: 14px; bottom: 36px; background: #0009; color: #fff; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+.hero .pager { position: absolute; right: 14px; top: calc(60px + var(--safe-t)); background: #0009; color: #fff; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
 .detail-sheet { position: relative; background: #fff; border-radius: 24px 24px 0 0; margin-top: -22px; padding: 18px 18px 8px; }
 .detail-sheet.nophoto { margin-top: 0; border-radius: 0; }
 .detail .d-title { font-size: 21px; font-weight: 900; line-height: 1.35; margin: 8px 0 12px; word-break: break-word; }
@@ -229,3 +230,11 @@
   .hero-banner .btn { padding: 10px 20px; border-radius: 14px; }
   .hero-banner img { width: 150px; height: 150px; border-radius: 28px; box-shadow: 0 10px 28px rgba(8, 30, 120, .35); transform: rotate(3deg); }
 }
+
+/* 카드 사진 위 보상 표시 */
+.post-card .cover .reward-chip { position: absolute; right: 10px; top: 10px; display: inline-flex; align-items: center; gap: 4px; background: #ffd34d; color: #5a3b00; font-weight: 900; font-size: 13px; padding: 5px 11px; border-radius: 999px; box-shadow: 0 3px 10px #0004; }
+.post-card .cover img.img-failed { object-fit: contain; }
+/* 별점 색: 옵션 줄 아이콘 색(.opt-row .icon)보다 우선 */
+.opt-row .star-row .icon { color: inherit; }
+.opt-row .star-row button { color: #d3d9ea; }
+.opt-row .star-row button.on { color: var(--gold); }

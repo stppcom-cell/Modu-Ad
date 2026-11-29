@@ -2,7 +2,7 @@
 import { h, add, fill, icon, toast, openSheet, confirmDialog, fmtNum, timeAgo } from '../lib/dom.js';
 import { currentStreak, luckyText } from '../lib/points.js';
 import { splitPost } from '../lib/content.js';
-import { thumbUrl } from '../services/storage.js';
+import { photoImg } from '../services/storage.js';
 import { state, MEMBER_TYPES, tabLabel } from '../state.js';
 import { updateProfile, listMyPosts } from '../services/api.js';
 import { loadMyProfile, signOut, deleteMyAccount } from '../services/auth.js';
@@ -102,7 +102,7 @@ export async function render() {
     fill(myPosts, ...(rows.length ? rows.map((r) => {
       const { title } = splitPost(r.content);
       return h('div', { class: 'my-post', onclick: () => go(`/post/${r.id}`) },
-        h('div', { class: 'mp-thumb' }, r.image_paths?.length ? h('img', { src: thumbUrl(r.image_paths[0]), alt: '', loading: 'lazy' }) : null),
+        h('div', { class: 'mp-thumb' }, r.image_paths?.length ? photoImg(r.image_paths[0], { thumb: true }) : null),
         h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 'mp-title' }, title),
           h('div', { class: 'muted small' }, `${timeAgo(r.created_at)} · 조회 ${r.view_count} · 좋아요 ${r.like_count} · 댓글 ${r.comment_count}${r.status === 'hidden' ? ' · 숨김 처리됨' : ''}`)));
     }) : [h('p', { class: 'muted small', style: { padding: '18px 16px' } }, '아직 올린 광고가 없어요. 아래 + 버튼으로 첫 광고를 올려 보세요!')]));
