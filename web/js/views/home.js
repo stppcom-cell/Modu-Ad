@@ -41,7 +41,7 @@ export async function render({ query } = {}) {
   search.addEventListener('input', debounce(() => { f.query = search.value.trim(); reload(); }, 450));
 
   function drawHead() {
-    fill(regionBtn, icon('pin', 16), regionLabel(f.region || state.profile.region_code), icon('chevronDown', 16));
+    fill(regionBtn, icon('pin', 16), (f.region === '' ? '전국 전체' : regionLabel(f.region || state.profile.region_code)), icon('chevronDown', 16));
     fill(head,
       h('span', { class: 'brand' }, svgEl(`<span class="app-logo" style="width:34px;height:34px;border-radius:10px">${megaphoneSvg(22)}</span>`), '모두의 광고'),
       h('button', { class: 'point-pill', 'aria-label': '내 포인트', onclick: () => go('/rewards') }, h('span', { class: 'coin' }, 'P'), fmtNum(state.profile.points)));
@@ -63,7 +63,7 @@ export async function render({ query } = {}) {
     loading = true;
     const myGen = gen;
     try {
-      const rows = await getFeed({ tab: f.tab, category: f.category, region: f.region, query: f.query, cursorRank: cursor?.rank, cursorAt: cursor?.at });
+      const rows = await getFeed({ tab: f.tab, category: f.category, region: f.region || null, query: f.query, cursorRank: cursor?.rank, cursorAt: cursor?.at });
       if (myGen !== gen) return;
       if (reset) clear(feed);
       rows.forEach((p) => add(feed, postCard(p)));

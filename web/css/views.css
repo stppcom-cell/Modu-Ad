@@ -21,8 +21,9 @@
 .type-card.sel { border-color: var(--primary); background: var(--primary-soft); }
 .type-card b { display: block; }
 .region-cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-.region-col { max-height: 260px; overflow: auto; border: 1.5px solid #e3e6f4; border-radius: 12px; background: #fff; }
+.region-col { max-height: 300px; overflow: auto; border: 1.5px solid #e3e6f4; border-radius: 12px; background: #fff; }
 .region-col button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 10px 12px; font-size: 14px; }
+.region-col button.all { color: var(--primary-dark); font-weight: 800; border-bottom: 1px solid var(--line); background: #f6f9ff; }
 .region-col button.sel { background: var(--blue-soft); color: var(--primary-dark); font-weight: 800; }
 .region-col .empty { padding: 12px; color: var(--muted); font-size: 12px; }
 
@@ -42,6 +43,8 @@
 .main-tabs button.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 3px; border-radius: 3px; background: var(--primary); }
 .chips.cats { padding-top: 12px; }
 .feed { padding: 6px 14px 14px; display: grid; gap: 14px; }
+@media (min-width: 768px) { .feed { grid-template-columns: repeat(2, 1fr); padding: 8px 20px 20px; gap: 18px; } }
+@media (min-width: 1100px) { .feed { grid-template-columns: repeat(3, 1fr); } }
 .post-card { cursor: pointer; overflow: hidden; }
 .post-card .cover { position: relative; aspect-ratio: 16 / 10; background: #e9eefa; overflow: hidden; }
 .post-card .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -92,7 +95,7 @@
 .comment .c-text { white-space: pre-line; word-break: break-word; }
 .comment-form { display: flex; gap: 8px; padding: 10px 0; }
 .mini-map { height: 180px; border-radius: 14px; overflow: hidden; margin-top: 10px; z-index: 0; }
-.cta-bar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 560px; padding: 10px 16px calc(10px + var(--safe-b)); background: #fff; border-top: 1px solid var(--line); z-index: 15; }
+.cta-bar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--app-w); padding: 10px 16px calc(10px + var(--safe-b)); background: #fff; border-top: 1px solid var(--line); z-index: 15; }
 .cta-bar .btn { width: 100%; padding: 15px; border-radius: 16px; font-size: 16px; }
 
 /* 광고 등록 */
