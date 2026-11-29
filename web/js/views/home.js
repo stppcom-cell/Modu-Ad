@@ -109,6 +109,11 @@ export async function render({ query } = {}) {
       h('div', { class: 'searchbar' }, h('span', { class: 's-icon' }, icon('search', 18)), search)),
     h('div', { style: { padding: '0 16px', background: '#fff' } }, regionBtn, tabsEl),
     chipsEl,
+    // 큰 화면(PC)에서만 보이는 브랜드 배너 (시안의 웹 화면 배너)
+    h('div', { class: 'hero-banner' },
+      h('div', null, h('b', null, '모두의 광고와 함께'), h('strong', null, '더 넓은 세상을 만나보세요!'), h('span', null, '지금 바로, 무료로 광고를 시작해보세요!'),
+        h('button', { class: 'btn white', onclick: () => go('/compose') }, '무료로 광고 등록하기')),
+      h('img', { src: 'icons/brand-256.png', alt: '', width: 150, height: 150 })),
     h('div', { style: { padding: '12px 14px 0' } }, attend.el),
     feed, moreWrap, tabbar('home'));
   return { el, cleanup: () => { window.removeEventListener('scroll', onScroll); offFocus(); } };

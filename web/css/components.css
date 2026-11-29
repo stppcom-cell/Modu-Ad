@@ -114,3 +114,10 @@
 .attend-text b { font-size: 15px; color: var(--primary-dark); }
 .attend-text span { font-size: 12.5px; color: #4a5b8c; }
 .attend .btn { white-space: nowrap; }
+
+/* 로그인 화면 큰 아이콘 */
+.brand-img { width: 132px; height: 132px; border-radius: 30px; box-shadow: 0 14px 30px rgba(31, 70, 200, .28); display: block; }
+
+/* 홈 상단 배너 (큰 화면에서만) */
+.hero-banner { display: none; }
+.btn.white { background: #fff; color: var(--primary-dark); }
