@@ -19,17 +19,17 @@ begin
   perform set_config('request.jwt.claim.sub', B::text, true); set local role authenticated;
   perform complete_onboarding('비','비님','personal','BS-01-02',array['food'],av,code);
   reset role;
-  select points into pts from profiles where id=A; insert into results values ('가입 100P + 친구 추천 200P (추천인)', pts=300);
-  select points into pts from profiles where id=B; insert into results values ('가입 100P + 친구 추천 200P (가입자)', pts=300);
+  select points into pts from profiles where id=A; insert into results values ('가입 100P + 친구 추천 1000P (추천인)', pts=1100);
+  select points into pts from profiles where id=B; insert into results values ('가입 100P + 친구 추천 500P (가입자)', pts=600);
 
   -- A 가 글 작성 (매번 100P)
   perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
   pid := create_post('business','오늘 오픈한 카페예요','food','BS-01-01',array[A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.webp'],'카페',35.16,129.16,3);
   reset role; insert into results values ('A가 글을 올릴 수 있다', pid is not null);
-  select points into pts from profiles where id=A; insert into results values ('글 1개 등록 = 100P 차감', pts=200);
+  select points into pts from profiles where id=A; insert into results values ('글 1개 등록 = 100P 차감', pts=1000);
   perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
   perform create_post('business','두번째 글','food',null,'{}',null,null,null,2);
-  reset role; select points into pts from profiles where id=A; insert into results values ('두번째 글도 100P 차감', pts=100);
+  reset role; select points into pts from profiles where id=A; insert into results values ('두번째 글도 100P 차감', pts=900);
 
   -- ★ 남의 글 수정/삭제 시도 (B 가 A 의 글을)
   perform set_config('request.jwt.claim.sub', B::text, true); set local role authenticated;
