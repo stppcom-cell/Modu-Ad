@@ -8,8 +8,8 @@ export async function claimAndShow() {
   const r = await claimLoginBonus();
   if (!r?.claimed) return r;
   await loadMyProfile();
-  const parts = [`로그인 보너스 +${r.base}P`];
-  if (r.streak_bonus > 0) parts.push(`${r.streak}일 연속 +${r.streak_bonus}P`);
+  const parts = [`출석체크 +${r.base}P`];
+  if (r.streak_bonus > 0) parts.push(`${r.streak}일 연속 출석 +${r.streak_bonus}P`);
   toast(`${parts.join(' · ')} 🎁`);
   if (r.lucky > 0) await showLuckyPopup(r.lucky);
   return r;

@@ -100,7 +100,7 @@ export async function render() {
     fill(costBox, h('div', { class: `quota-box ${enough ? 'ok' : ''}` },
       enough
         ? `광고 1개를 올릴 때마다 ${fmtNum(cost)}P가 사용돼요. (보유 ${fmtNum(pts)}P)`
-        : `포인트가 부족해요. 등록에는 ${fmtNum(cost)}P가 필요해요. (보유 ${fmtNum(pts)}P) · 매일 로그인하면 포인트를 받을 수 있어요.`));
+        : `포인트가 부족해요. 등록에는 ${fmtNum(cost)}P가 필요해요. (보유 ${fmtNum(pts)}P) · 매일 출석체크하면 포인트를 받을 수 있어요.`));
     submit.disabled = !enough;
     submit.textContent = enough ? `${fmtNum(cost)}P로 등록하기` : '포인트가 부족해요';
   }

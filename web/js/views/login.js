@@ -32,7 +32,7 @@ export async function render() {
       h('div', null, '🎁 가입하면 100P 선물'),
       h('div', null, '📍 우리 동네 맞춤 노출'),
       h('div', null, '🧸 나만의 아바타'),
-      h('div', null, '🎲 매일 로그인 보너스')),
+      h('div', null, '📅 출석체크 포인트')),
     h('div', { class: 'col', style: { gap: '10px' } }, kakaoBtn, googleBtn),
     h('p', { class: 'legal' }, '시작하면 ',
       h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, '개인정보처리방침'),

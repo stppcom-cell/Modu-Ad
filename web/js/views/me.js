@@ -91,7 +91,7 @@ export async function render() {
       h('div', { class: 'me-stats' },
         h('div', null, postCount, h('span', null, '내 광고')),
         h('div', null, h('b', null, `${fmtNum(p.points)}P`), h('span', null, '보유 포인트')),
-        h('div', null, h('b', null, `${currentStreak(p)}일`), h('span', null, '연속 로그인'))),
+        h('div', null, h('b', null, `${currentStreak(p)}일`), h('span', null, '연속 출석'))),
       h('div', { class: 'me-note' }, luckyText())),
     tabsEl, tabBody,
     tabbar('me'));

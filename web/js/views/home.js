@@ -9,6 +9,7 @@ import { pickRegion } from '../components/regionPicker.js';
 import { loadRegions, regionLabel } from '../lib/regions.js';
 import { friendlyError } from '../lib/errors.js';
 import { go } from '../router.js';
+import { attendanceCard } from '../components/attendance.js';
 import { megaphoneSvg } from '../lib/brand.js';
 
 const ALL_TABS = [{ id: null, label: '전체' }, ...TABS];
@@ -17,6 +18,7 @@ export async function render({ query } = {}) {
   await loadRegions();
   const f = state.homeFilter || (state.homeFilter = { tab: null, category: null, region: null, query: '' });
 
+  const attend = attendanceCard(() => drawHead());
   const feed = h('div', { class: 'feed' });
   const moreWrap = h('div');
   let items = [];
@@ -107,6 +109,7 @@ export async function render({ query } = {}) {
       h('div', { class: 'searchbar' }, h('span', { class: 's-icon' }, icon('search', 18)), search)),
     h('div', { style: { padding: '0 16px', background: '#fff' } }, regionBtn, tabsEl),
     chipsEl,
+    h('div', { style: { padding: '12px 14px 0' } }, attend.el),
     feed, moreWrap, tabbar('home'));
   return { el, cleanup: () => { window.removeEventListener('scroll', onScroll); offFocus(); } };
 }

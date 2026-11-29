@@ -1,4 +1,4 @@
-// 랜덤 로그인 보너스에 당첨되면 뜨는 팝업: 내 아바타가 기뻐하는 얼굴로 나와요.
+// 출석체크 보너스에 당첨되면 뜨는 팝업: 내 아바타가 기뻐하는 얼굴로 나와요.
 import { h, fmtNum } from '../lib/dom.js';
 import { avatarBadge } from './avatarView.js';
 import { state } from '../state.js';
@@ -17,7 +17,7 @@ export function showLuckyPopup(amount) {
         h('div', { class: 'lucky-face' }, avatarBadge(state.profile?.avatar, 150, '#e3ebff', 'happy')),
         h('div', { class: 'lucky-title' }, '당첨됐어요! 🎉'),
         h('div', { class: 'lucky-amount' }, `+${fmtNum(amount)}P`),
-        h('p', { class: 'lucky-desc' }, '오늘의 랜덤 로그인 보너스에 뽑혔어요.'),
+        h('p', { class: 'lucky-desc' }, '출석체크 보너스에 뽑혔어요!'),
         h('button', { class: 'btn primary block', onclick: close }, '신나요! 확인')));
     document.addEventListener('keydown', onKey);
     document.body.append(overlay);

@@ -107,3 +107,10 @@
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 @keyframes bounce { 50% { transform: translateY(-8px) rotate(-3deg); } }
 @keyframes fall { to { transform: translateY(420px) rotate(360deg); opacity: .2; } }
+
+/* 출석체크 카드 */
+.attend { display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, #eaf1ff, #f6f9ff); border: 1.5px solid #c9daff; border-radius: 18px; padding: 12px 14px; }
+.attend-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.attend-text b { font-size: 15px; color: var(--primary-dark); }
+.attend-text span { font-size: 12.5px; color: #4a5b8c; }
+.attend .btn { white-space: nowrap; }

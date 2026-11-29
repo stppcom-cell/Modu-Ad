@@ -3,7 +3,6 @@ import { h, add, fill } from './lib/dom.js';
 import { state } from './state.js';
 import { initSupabase, sb } from './lib/supabase.js';
 import { loadBasics } from './services/api.js';
-import { claimAndShow } from './services/loginReward.js';
 import { loadMyProfile, setupNativeDeepLinks } from './services/auth.js';
 import { route, startRouter, render as rerender } from './router.js';
 import { toast } from './lib/dom.js';
@@ -55,15 +54,6 @@ async function guard(path) {
   return null;
 }
 
-let bonusTried = false;
-async function afterLogin() {
-  if (bonusTried || !state.profile?.onboarded) return;
-  bonusTried = true;
-  try {
-    await claimAndShow();
-  } catch { /* 보너스 실패는 조용히 무시 */ }
-}
-
 async function boot() {
   let CONFIG;
   try {
@@ -102,17 +92,14 @@ async function boot() {
     try { await loadMyProfile(); } catch (e) { return errorScreen(e); }
     await basics;
       await rerender();
-      afterLogin();
     } else if (event === 'SIGNED_OUT') {
       state.profile = null;
-      bonusTried = false;
       await rerender();
     }
   });
 
   await startRouter(app, guard);
   hideSplash();
-  afterLogin();
 }
 
 boot().catch(() => setupScreen('앱을 시작하지 못했어요. 새로고침 해 주세요.'));

@@ -3,7 +3,6 @@ import { h, add, fill, toast, icon } from '../lib/dom.js';
 import { state, MEMBER_TYPES } from '../state.js';
 import { completeOnboarding, loadBasics } from '../services/api.js';
 import { loadMyProfile, signOut } from '../services/auth.js';
-import { claimAndShow } from '../services/loginReward.js';
 import { pickRegion } from '../components/regionPicker.js';
 import { avatarEditor } from '../components/avatarEditor.js';
 import { loadRegions, regionFull } from '../lib/regions.js';
@@ -97,9 +96,8 @@ export async function render() {
           await completeOnboarding({ ...d, avatar: editor.value, referral: ref.value.trim().toLowerCase() });
           sessionStorageSet('ref', '');
           await loadMyProfile();
-          toast('가입 완료! 🎉 가입 선물 100P가 지급됐어요');
+          toast('가입 완료! 🎉 가입 선물 100P가 지급됐어요. 출석체크도 해 보세요!');
           go('/home', { replace: true });
-          claimAndShow().catch(() => {});   // 오늘의 로그인 보상(랜덤 당첨 포함)도 바로 받아요
         } catch (e) { toast(friendlyError(e)); finish.disabled = false; }
       } }, '가입 완료');
       add(body, h('h2', null, '나만의 아바타 만들기'), h('p', { class: 'muted', style: { margin: '6px 0 12px' } }, '가입할 때는 무료! 이후 변경은 포인트로 할 수 있어요.'),
