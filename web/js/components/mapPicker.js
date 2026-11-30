@@ -12,7 +12,7 @@ export async function showMiniMap(container, lat, lng) {
   const L = await loadLeaflet();
   const map = L.map(container, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, attributionControl: true }).setView([lat, lng], 16);
   L.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(map);
-  L.circleMarker([lat, lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#1f5eff', fillOpacity: 1 }).addTo(map);
+  L.circleMarker([lat, lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#10a373', fillOpacity: 1 }).addTo(map);
   return map;
 }
 

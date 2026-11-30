@@ -10,7 +10,11 @@ import { loadRegions, regionLabel } from '../lib/regions.js';
 import { friendlyError } from '../lib/errors.js';
 import { go } from '../router.js';
 import { attendanceCard } from '../components/attendance.js';
-import { megaphoneSvg } from '../lib/brand.js';
+import { megaphoneSvg, heroArt } from '../lib/brand.js';
+
+// 카테고리 아이콘(이모지). 새 카테고리는 기본 아이콘(🏷️)을 써요.
+const CAT_EMOJI = { food: '🍽️', town: '🏘️', event: '🎁', flea: '🛍️', job: '💼', realty: '🏠', health: '💪', etc: '✨' };
+const CAT_BG = ['#fff1cf', '#ffe3e3', '#dff1ff', '#e6e3ff', '#ffe9d6', '#dcf6e8', '#fdeaf5', '#eceff3'];
 
 const ALL_TABS = [{ id: null, label: '전체' }, ...TABS];
 
@@ -36,7 +40,9 @@ export async function render({ query } = {}) {
   } });
   const head = h('div', { class: 'home-head' });
   const tabsEl = h('div', { class: 'main-tabs', role: 'tablist' });
-  const chipsEl = h('div', { class: 'chips cats' });
+  const tilesEl = h('div', { class: 'cat-tiles' });
+  const sideEl = h('div');
+  const pickCat = (id) => { f.category = id; drawHead(); reload(); };
   const search = h('input', { class: 'input', type: 'search', placeholder: '찾고 싶은 광고를 검색해 보세요', value: f.query, maxlength: 30, 'aria-label': '검색' });
   search.addEventListener('input', debounce(() => { f.query = search.value.trim(); reload(); }, 450));
 
@@ -46,16 +52,19 @@ export async function render({ query } = {}) {
       h('span', { class: 'brand' }, svgEl(`<span class="app-logo" style="width:34px;height:34px;border-radius:10px">${megaphoneSvg(22)}</span>`), '모두의 광고'),
       h('button', { class: 'point-pill', 'aria-label': '내 포인트', onclick: () => go('/rewards') }, h('span', { class: 'coin' }, 'P'), fmtNum(state.profile.points)));
     fill(tabsEl, ...ALL_TABS.map((t) => h('button', { role: 'tab', class: f.tab === t.id ? 'on' : '', onclick: () => { f.tab = t.id; drawHead(); reload(); } }, t.label)));
-    fill(chipsEl,
-      h('button', { class: `chip cat ${f.category ? '' : 'sel'}`, onclick: () => { f.category = null; drawHead(); reload(); } }, '전체'),
-      ...state.categories.map((c) => h('button', {
-        class: `chip cat ${f.category === c.id ? 'sel' : ''}`,
-        onclick: () => { f.category = f.category === c.id ? null : c.id; drawHead(); reload(); },
-      }, c.name)));
+    const cats = [{ id: null, name: '전체보기' }, ...state.categories];
+    fill(tilesEl, ...cats.map((c, i) => h('button', { class: `cat-tile ${(f.category || null) === c.id ? 'sel' : ''}`, onclick: () => pickCat(f.category === c.id ? null : c.id) },
+      h('span', { class: 'ico', style: { background: CAT_BG[i % CAT_BG.length] } }, c.id ? (CAT_EMOJI[c.id] || '🏷️') : '⭐'), h('span', { class: 'nm' }, c.name))));
+    // PC 왼쪽 메뉴: 카테고리 목록 + 광고하기 안내 카드
+    fill(sideEl,
+      h('div', { class: 'side-title' }, '카테고리'),
+      ...cats.map((c) => h('button', { class: `side-cat ${(f.category || null) === c.id ? 'sel' : ''}`, onclick: () => pickCat(f.category === c.id ? null : c.id) },
+        h('span', null, c.id ? (CAT_EMOJI[c.id] || '🏷️') : '⭐'), c.name)),
+      h('div', { class: 'side-promo' }, h('b', null, '지금 바로\n무료로 광고하세요!'), h('button', { class: 'btn primary', onclick: () => go('/compose') }, '광고하기 ›')));
   }
 
   function skeleton() {
-    return Array.from({ length: 3 }, () => h('div', { class: 'card skeleton', style: { height: '220px' } }));
+    return Array.from({ length: 4 }, () => h('div', { class: 'card skeleton post-skel' }));
   }
 
   async function loadMore(reset = false) {
@@ -104,17 +113,24 @@ export async function render({ query } = {}) {
   const offFocus = on('focus-search', focusSearch);
   if (query?.search) setTimeout(focusSearch, 120);
 
-  const el = h('main', { class: 'page' },
+  const el = h('main', { class: 'page home' },
     h('div', { class: 'topbar' }, head,
-      h('div', { class: 'searchbar' }, h('span', { class: 's-icon' }, icon('search', 18)), search)),
-    h('div', { style: { padding: '0 16px', background: '#fff' } }, regionBtn, tabsEl),
-    chipsEl,
-    // 큰 화면(PC)에서만 보이는 브랜드 배너 (시안의 웹 화면 배너)
-    h('div', { class: 'hero-banner' },
-      h('div', null, h('b', null, '모두의 광고와 함께'), h('strong', null, '더 넓은 세상을 만나보세요!'), h('span', null, '지금 바로, 무료로 광고를 시작해보세요!'),
-        h('button', { class: 'btn white', onclick: () => go('/compose') }, '무료로 광고 등록하기')),
-      h('img', { src: 'icons/brand-256.png', alt: '', width: 150, height: 150 })),
-    h('div', { style: { padding: '12px 14px 0' } }, attend.el),
-    feed, moreWrap, tabbar('home'));
+      h('div', { class: 'searchbar' }, h('span', { class: 's-icon' }, icon('search', 18)), search),
+      h('button', { class: 'btn primary top-cta', onclick: () => go('/compose') }, icon('plus', 18), '광고 등록하기')),
+    // 환영 배너
+    h('section', { class: 'hero-banner' },
+      h('div', { class: 'hb-text' }, h('p', null, '누구나 부담 없이,'), h('h2', null, '모두의 광고'),
+        h('small', null, '원하는 내용을 자유롭게!\n지금 바로 광고해보세요!'),
+        h('button', { class: 'btn primary', onclick: () => go('/compose') }, '무료로 광고하기 ›')),
+      h('div', { class: 'hb-art' }, svgEl(heroArt()))),
+    h('div', { style: { padding: '0 16px' } }, attend.el),
+    tilesEl,
+    h('div', { class: 'sec-head' }, h('h3', null, '새로 올라온 광고 ', h('span', { 'aria-hidden': 'true' }, '🔥')), regionBtn),
+    h('div', { class: 'tabs-wrap' }, tabsEl),
+    feed, moreWrap,
+    h('section', { class: 'feat-strip' },
+      ...[['🎁', '누구나 무료로', '광고 가능!'], ['⚡', '간편한 등록으로', '빠르게 홍보!'], ['🏪', '다양한 카테고리로', '원하는 광고를!'], ['🤝', '모두가 함께하는', '광고 플랫폼!']]
+        .map(([e, a, b]) => h('div', null, h('i', null, e), h('span', null, a, h('br'), b)))),
+    tabbar('home', sideEl));
   return { el, cleanup: () => { window.removeEventListener('scroll', onScroll); offFocus(); } };
 }

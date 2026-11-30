@@ -13,6 +13,7 @@ import { mapLinks } from '../lib/maplinks.js';
 import { friendlyError } from '../lib/errors.js';
 import { loadRegions } from '../lib/regions.js';
 import { back } from '../router.js';
+import { shareLink } from '../lib/share.js';
 
 const REPORT_REASONS = [['spam', '스팸/광고 도배'], ['fraud', '사기/허위 정보'], ['illegal', '불법/위험한 내용'], ['abuse', '욕설/비방/혐오'], ['other', '기타']];
 
@@ -158,7 +159,7 @@ export async function render({ params }) {
           h('div', { class: 'grow' }, h('b', null, post.nickname), h('div', { class: 'meta' }, `${post.region_name || ''} · ${timeAgo(post.created_at)}`)),
           post.reward_level > 0 ? h('span', { class: 'badge reward' }, `열람 보상 +${post.reward_level * (state.settings.view_reward_unit || 10)}P`) : ''),
         h('div', { class: 'post-actions' }, likeBtn, h('button', null, icon('comment', 20), h('span', null, fmtNum(post.comment_count))),
-          h('button', { 'aria-label': '공유', onclick: async () => { const url = `${state.config.APP_URL || location.origin + location.pathname}#/post/${post.id}`; try { if (navigator.share) await navigator.share({ url, title: '모두의 광고' }); else { await navigator.clipboard.writeText(url); toast('링크를 복사했어요'); } } catch { /* 취소 */ } } }, icon('share', 20), h('span', null, '공유'))),
+          h('button', { 'aria-label': '공유', onclick: () => { const tt = splitPost(post.content).title; return shareLink({ title: tt || '모두의 광고', text: `[모두의 광고] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin + location.pathname}#/post/${post.id}` }); } }, icon('share', 20), h('span', null, '공유'))),
         bodyWrap,
         mapEl,
         h('div', { class: 'd-h', style: { marginTop: '22px' } }, '댓글'),

@@ -1,22 +1,22 @@
 /* 기본 색/글꼴/레이아웃. 색을 바꾸고 싶으면 :root 의 값만 고치면 앱 전체가 바뀌어요. */
 :root {
-  --bg: #f4f7fd;
-  --bg2: #f4f7fd;
+  --bg: #f3fbf8;
+  --bg2: #f3fbf8;
   --card: #ffffff;
-  --text: #17203a;
-  --muted: #6b7690;
-  --line: #e7ecf6;
-  --primary: #1f5eff;
-  --primary-dark: #1546d6;
-  --primary-soft: #e8f0ff;
-  --blue: #1f5eff;
-  --blue-soft: #e8f0ff;
+  --text: #163029;
+  --muted: #5f7a71;
+  --line: #dcefe7;
+  --primary: #10a373;
+  --primary-dark: #0a8660;
+  --primary-soft: #e0f7ee;
+  --blue: #10a373;
+  --blue-soft: #e0f7ee;
   --mint: #3ccfb4;
   --danger: #e5484d;
   --gold: #ffc83d;
   --heart: #f2476a;
   --radius: 18px;
-  --shadow: 0 4px 16px rgba(31, 70, 170, 0.08);
+  --shadow: 0 4px 16px rgba(16, 120, 90, 0.08);
   --nav-h: 66px;
   --app-w: 560px;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -58,14 +58,14 @@ h1, h2, h3, p { margin: 0; }
   min-height: 100%;
   margin: 0 auto;
   background: var(--bg);
-  box-shadow: 0 0 40px rgba(31, 70, 170, 0.08);
+  box-shadow: 0 0 40px rgba(16, 120, 90, 0.08);
 }
 .page { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 24px); min-height: 100vh; }
 .page.no-nav { padding-bottom: 24px; }
 .pad { padding: 16px; }
 
 .skeleton {
-  background: linear-gradient(90deg, #efeff6 25%, #f8f8fc 50%, #efeff6 75%);
+  background: linear-gradient(90deg, #e8f2ed 25%, #f8f8fc 50%, #e8f2ed 75%);
   background-size: 200% 100%;
   animation: shimmer 1.2s infinite;
   border-radius: 12px;
@@ -74,16 +74,16 @@ h1, h2, h3, p { margin: 0; }
 
 #splash {
   position: fixed; inset: 0; display: grid; place-items: center; z-index: 50;
-  background: linear-gradient(160deg, #6a4cf5 0%, #2f5ff7 55%, #1f8cff 100%);
+  background: #ffffff; /* 시작 화면은 흰색 */
 }
-#splash img { width: min(54vw, 300px); height: auto; aspect-ratio: 1; border-radius: 12%; box-shadow: 0 18px 50px rgba(8, 20, 100, .45); animation: splashPop .6s ease-out both; }
+#splash img { width: min(54vw, 300px); height: auto; aspect-ratio: 1; border-radius: 12%; box-shadow: 0 12px 36px rgba(20, 30, 90, .18); animation: splashPop .6s ease-out both; }
 @keyframes splashPop { from { opacity: 0; transform: scale(.88); } }
 
 /* 큰 화면(태블릿/PC)에서는 앱 폭과 글자를 키워서 작아 보이지 않게 해요 */
 @media (min-width: 768px) {
   :root { --app-w: 760px; }
-  body { font-size: 16px; background: #e8eefb; }
-  #app { box-shadow: 0 10px 60px rgba(31, 70, 170, 0.18); }
+  body { font-size: 16px; background: #e3f3ec; }
+  #app { box-shadow: 0 10px 60px rgba(16, 120, 90, 0.18); }
 }
 @media (min-width: 1100px) {
   :root { --app-w: 1000px; }

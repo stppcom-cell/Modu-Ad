@@ -7,6 +7,7 @@ import { refreshPoints } from '../services/auth.js';
 import { tabbar } from '../components/tabbar.js';
 import { friendlyError } from '../lib/errors.js';
 import { attendanceCard } from '../components/attendance.js';
+import { shareLink } from '../lib/share.js';
 import { kstToday, currentStreak, luckyText } from '../lib/points.js';
 
 const REASON = {
@@ -54,7 +55,7 @@ export async function render() {
   const shareUrl = `${state.config.APP_URL || location.origin + location.pathname}?ref=${code}`;
   const shareBtn = h('button', { class: 'btn primary block', onclick: async () => {
     const text = `모두의 광고에서 무료로 홍보해요! 추천코드 ${code} 를 입력하고 가입하면 ${s.referral_new_bonus || 500}P를 받아요 🎁`;
-    try { if (navigator.share) await navigator.share({ title: '모두의 광고', text, url: shareUrl }); else { await navigator.clipboard.writeText(`${text}\n${shareUrl}`); toast('초대 문구를 복사했어요'); } } catch { /* 취소 */ }
+    await shareLink({ title: '모두의 광고', text, url: shareUrl });
   } }, icon('share', 18), '친구에게 공유하기');
 
   add(root, 

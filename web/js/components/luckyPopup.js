@@ -14,7 +14,7 @@ export function showLuckyPopup(amount) {
     const overlay = h('div', { class: 'lucky-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': '포인트 당첨', onclick: (e) => { if (e.target === overlay) close(); } },
       h('div', { class: 'lucky-card' },
         confetti,
-        h('div', { class: 'lucky-face' }, avatarBadge(state.profile?.avatar, 150, '#e3ebff', 'happy')),
+        h('div', { class: 'lucky-face' }, avatarBadge(state.profile?.avatar, 150, '#d9f3e8', 'happy')),
         h('div', { class: 'lucky-title' }, '당첨됐어요! 🎉'),
         h('div', { class: 'lucky-amount' }, `+${fmtNum(amount)}P`),
         h('p', { class: 'lucky-desc' }, '출석체크 보너스에 뽑혔어요!'),

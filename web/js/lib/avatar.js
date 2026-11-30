@@ -4,7 +4,7 @@
 
 export const SKIN = ['#fde7d6', '#fde3d0', '#fbd5b8', '#f4c79d', '#efc08f', '#e3a977', '#d29a6a', '#b57d54', '#96653f', '#6f4a2c'];
 export const HAIR_COLORS = ['#4a2c1a', '#a0724a', '#f2cf55', '#c9735c', '#3d3b3b', '#b8bcc2'];
-export const CLOTH_COLORS = ['#ffffff', '#3a3a3a', '#3f6fd8', '#f7a8c4', '#5bb86a', '#f7d14c'];
+export const CLOTH_COLORS = ['#ffffff', '#3a3a3a', '#10a373', '#f7a8c4', '#5bb86a', '#f7d14c'];
 
 // 각 부품의 개수 (서버 004_seed_basic.sql 의 avatar_items 개수와 같아야 해요)
 export const COUNTS = { face: 5, skin: 10, hair: 12, hairColor: 6, brow: 8, eye: 16, mouth: 6, blush: 7, top: 3, topColor: 6 };
@@ -181,7 +181,7 @@ function body(av, skin, cloth) {
   const sleeveR = long ? 'M130 156 L153 170 L156 206 L138 208 L132 184 Z' : 'M130 156 L152 168 L150 190 L133 186 Z';
   const stripes = av.top === 2
     ? `<clipPath id="${clipId}"><path d="${torsoPath}"/><path d="${sleeveL}"/><path d="${sleeveR}"/></clipPath>` +
-      `<g clip-path="url(#${clipId})">${[160, 172, 184, 196, 208].map((y) => `<rect x="30" y="${y}" width="140" height="6" fill="#8fb4ee"/>`).join('')}</g>`
+      `<g clip-path="url(#${clipId})">${[160, 172, 184, 196, 208].map((y) => `<rect x="30" y="${y}" width="140" height="6" fill="#8fdcbc"/>`).join('')}</g>`
     : '';
   const hood = long
     ? `<path d="M74 156 Q100 132 126 156 Q100 168 74 156 Z" fill="${cloth}" ${sw}/>`
@@ -209,9 +209,9 @@ function body(av, skin, cloth) {
 function cap(rx) {
   const L = 100 - rx, R = 100 + rx, c = CY;
   return (
-    `<path d="M${L - 3} ${c - 12} C${L - 6} ${c - 74} ${R + 6} ${c - 74} ${R + 3} ${c - 12} Z" fill="#3f5fc0" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>` +
-    `<path d="M${L + 4} ${c - 44} Q100 ${c - 62} ${R - 4} ${c - 44}" fill="none" stroke="#2f4aa0" stroke-width="3" stroke-linecap="round"/>` +
-    `<ellipse cx="100" cy="${c - 13}" rx="${rx + 8}" ry="8" fill="#4a6fd8" stroke="${OUT}" stroke-width="3"/>`
+    `<path d="M${L - 3} ${c - 12} C${L - 6} ${c - 74} ${R + 6} ${c - 74} ${R + 3} ${c - 12} Z" fill="#10a373" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>` +
+    `<path d="M${L + 4} ${c - 44} Q100 ${c - 62} ${R - 4} ${c - 44}" fill="none" stroke="#0d7a58" stroke-width="3" stroke-linecap="round"/>` +
+    `<ellipse cx="100" cy="${c - 13}" rx="${rx + 8}" ry="8" fill="#10a373" stroke="${OUT}" stroke-width="3"/>`
   );
 }
 
@@ -250,7 +250,7 @@ export function avatarSvg(raw, opts = {}) {
     : '';
 
   const neck = `<rect x="90" y="140" width="20" height="20" fill="${skin}" stroke="${OUT}" stroke-width="3"/>`;
-  const shadow = `<ellipse cx="100" cy="279" rx="60" ry="8" fill="#9aa5c0" opacity="0.22"/>`;
+  const shadow = `<ellipse cx="100" cy="279" rx="60" ry="8" fill="#8fa89e" opacity="0.22"/>`;
 
   const crop = opts.crop || 'full';
   // 'face' 확대는 이목구비 고르기용 미리보기라서 머리카락/옷 없이 얼굴만 그려요
