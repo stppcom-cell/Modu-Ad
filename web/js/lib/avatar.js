@@ -17,8 +17,13 @@ export const DEFAULT_AVATAR = Object.freeze({
 const OUT = '#3b2a20';   // 외곽선 색
 const INK = '#2b1b14';   // 눈/눈썹 색
 const PINK = '#f28b82';
+// 얼굴형 5종: 0 동글 / 1 계란형 / 2 통통하고 넓은 동글 / 3 V라인 / 4 갸름한 긴 얼굴 (개수는 그대로 5개라서 서버 설정 변경 없음)
 const FACES = [
-  { rx: 54, ry: 50 }, { rx: 56, ry: 52 }, { rx: 62, ry: 50 }, { rx: 58, ry: 55 }, { rx: 60, ry: 54 },
+  { rx: 54, ry: 50, shape: 'round' },
+  { rx: 50, ry: 56, shape: 'oval' },
+  { rx: 60, ry: 50, shape: 'round' },
+  { rx: 58, ry: 52, shape: 'heart' },
+  { rx: 50, ry: 57, shape: 'long' },
 ];
 const CY = 98; // 머리 중심 y
 
@@ -127,7 +132,7 @@ function hairParts(style, rx, ry, color) {
   const L = 100 - rx, R = 100 + rx, T = CY - ry, c = CY;
   const mass = `M${L - 4} ${c - 2} C${L - 8} ${T - 26} ${R + 8} ${T - 26} ${R + 4} ${c - 2}`;
   const fringe = [
-    /* 0 삐죽삐죽 */ `L${R - 2} ${c - 14} L${R - 10} ${c - 26} L${R - 20} ${c - 12} L${R - 32} ${c - 30} L106 ${c - 14} L92 ${c - 32} L${L + 30} ${c - 14} L${L + 18} ${c - 28} L${L + 10} ${c - 12} L${L + 2} ${c - 18} L${L - 4} ${c - 2} Z`,
+    /* 0 앞 가르마 (가운데에서 양옆으로 갈라짐) */ `L${R - 2} ${c - 8} Q${R - 8} ${c - 22} ${R - 26} ${c - 26} Q${R - 40} ${c - 30} 100 ${c - 36} Q${L + 40} ${c - 30} ${L + 26} ${c - 26} Q${L + 8} ${c - 22} ${L + 2} ${c - 8} L${L - 4} ${c - 2} Z`,
     /* 1 일자 앞머리 */ `L${R - 1} ${c - 8} L${R - 6} ${c - 14} Q100 ${c - 20} ${L + 6} ${c - 14} L${L + 1} ${c - 8} Z`,
     /* 2 옆가르마 */ `L${R - 2} ${c - 8} Q${R - 30} ${c - 24} 94 ${c - 26} Q${L + 20} ${c - 22} ${L + 4} ${c - 6} L${L - 4} ${c - 2} Z`,
     /* 3 곱슬 */ `L${R} ${c - 10} Q${R - 6} ${c - 22} ${R - 18} ${c - 14} Q${R - 28} ${c - 28} ${R - 42} ${c - 16} Q100 ${c - 30} ${L + 42} ${c - 16} Q${L + 28} ${c - 28} ${L + 18} ${c - 14} Q${L + 6} ${c - 22} ${L} ${c - 10} Z`,
@@ -154,8 +159,25 @@ function hairParts(style, rx, ry, color) {
       `<path d="M${R + 2} ${c - 6} Q${R + 10} ${c + lockLen * 0.6} ${R - 4} ${c + lockLen} Q${R - 13} ${c + lockLen * 0.4} ${R - 12} ${c - 4} Z" fill="${color}" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>`
     : '';
 
-  const front = `<path d="${mass} ${fringe}" fill="${color}" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>${locks}`;
+  // 앞 가르마(0번)는 가르마 선을 얇게 그려 줘요
+  const hairTop = 0.25 * (c - 2) + 0.75 * (T - 26); // 머리카락 덩어리의 맨 윗점(곡선 계산). 가르마 선이 이 밖으로 안 나가게 해요
+  const partLine = style === 0
+    ? `<path d="M100 ${c - 36} Q99.5 ${f((c - 36 + hairTop + 5) / 2)} 100 ${f(hairTop + 5)}" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="2.5" stroke-linecap="round"/>`
+    : '';
+  const front = `<path d="${mass} ${fringe}" fill="${color}" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>${partLine}${locks}`;
   return { back, front };
+}
+
+// ---------- 얼굴 모양 ----------
+function headShape(shape, rx, ry, skin) {
+  const L = 100 - rx, R = 100 + rx, T = CY - ry, B = CY + ry;
+  const attrs = `fill="${skin}" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"`;
+  switch (shape) {
+    case 'heart': // V라인: 이마는 넓고 턱은 좁게
+      return `<path d="M${L} ${CY} A${rx} ${ry} 0 0 1 ${R} ${CY} Q${R - 2} ${CY + ry * 0.62} 108 ${B + 2} Q100 ${B + 6} 92 ${B + 2} Q${L + 2} ${CY + ry * 0.62} ${L} ${CY} Z" ${attrs}/>`;
+    default: // 동글 / 계란형 / 통통한 동글 / 갸름한 긴 얼굴은 타원 크기만 다름
+      return `<ellipse cx="100" cy="${CY}" rx="${rx}" ry="${ry}" ${attrs}/>`;
+  }
 }
 
 // ---------- 몸/옷 ----------
@@ -236,7 +258,7 @@ export function avatarSvg(raw, opts = {}) {
   const head =
     `<circle cx="${100 - rx + 2}" cy="${CY + 8}" r="11" fill="${skin}" stroke="${OUT}" stroke-width="3"/>` +
     `<circle cx="${100 + rx - 2}" cy="${CY + 8}" r="11" fill="${skin}" stroke="${OUT}" stroke-width="3"/>` +
-    `<ellipse cx="100" cy="${CY}" rx="${rx}" ry="${ry}" fill="${skin}" stroke="${OUT}" stroke-width="3"/>`;
+    headShape(FACES[av.face].shape, rx, ry, skin);
 
   const face =
     blush(av.blush, rx - 20, CY + 24) +
