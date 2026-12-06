@@ -13,7 +13,7 @@ import { attendanceCard } from '../components/attendance.js';
 import { megaphoneSvg, heroArt } from '../lib/brand.js';
 
 // 카테고리 아이콘(이모지). 새 카테고리는 기본 아이콘(🏷️)을 써요.
-const CAT_EMOJI = { food: '🍽️', town: '🏘️', event: '🎁', flea: '🛍️', job: '💼', realty: '🏠', health: '💪', etc: '✨' };
+const CAT_EMOJI = { biz: '🏪', event: '🎁', town: '📍', etc: '✨', service: '🛠️' };
 const CAT_BG = ['#fff1cf', '#ffe3e3', '#dff1ff', '#e6e3ff', '#ffe9d6', '#dcf6e8', '#fdeaf5', '#eceff3'];
 
 const ALL_TABS = [{ id: null, label: '전체' }, ...TABS];
