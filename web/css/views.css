@@ -336,3 +336,28 @@
 .adm-tabs button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
 .adm-user { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .adm-user .grow { flex: 1; min-width: 160px; }
+
+/* ===== 참말로유 브랜드: 글꼴(Jua) + 민트 톤 + 홈 배너 ===== */
+.brand-name, .hb-text h2, .login h1 { font-family: var(--display); font-weight: 400; letter-spacing: -.5px; }
+.brand { gap: 8px; }
+.brand .brand-name { font-size: 24px; color: var(--primary); line-height: 1; display: block; }
+.brand-sub { display: block; font-size: 11px; font-weight: 800; color: #1e5a47; margin-top: 2px; }
+.app-logo { object-fit: cover; box-shadow: 0 2px 8px rgba(10, 134, 96, .25); border: 2px solid #fff; background: #d8f7ea; }
+.side-brand .brand-name { font-size: 26px; }
+.login h1 { font-size: 42px; color: var(--primary); letter-spacing: 0; }
+.brand-img { border-radius: 50%; border: 5px solid #fff; }
+.hero-banner { position: relative; min-height: 190px; padding: 20px 16px 20px 20px; align-items: stretch; background: linear-gradient(120deg, #d3f7ea, #e9fbf4 70%); }
+.hero-banner .hb-text { position: relative; z-index: 2; max-width: 62%; display: flex; flex-direction: column; justify-content: center; }
+.hero-banner .hb-text h2 { font-size: 27px; line-height: 1.2; color: #1a2a24; margin: 0 0 8px; }
+.hero-banner .hb-text h2 em { font-style: normal; color: var(--primary); }
+.hb-text small { font-size: 12.5px; margin-bottom: 12px; }
+.hb-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.hb-btns .btn { padding: 9px 14px; font-size: 13px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; }
+.btn.outline { background: #fff; color: var(--primary-dark); border: 2px solid var(--primary); font-weight: 800; }
+.hero-banner .hb-art { position: absolute; right: 0; top: 0; height: 100%; width: auto; max-width: 66%; object-fit: cover; object-position: right center; z-index: 1;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28%); mask-image: linear-gradient(to right, transparent 0, #000 28%); }
+@media (max-width: 480px) { .hero-banner .hb-art { max-width: 58%; } .hero-banner .hb-text h2 { font-size: 22px; } .hb-btns .btn { padding: 8px 11px; font-size: 12px; } }
+@media (min-width: 900px) { .hero-banner { min-height: 260px; padding: 30px 34px; } .hero-banner .hb-text h2 { font-size: 44px; } .hero-banner .hb-text { max-width: 55%; } .hb-btns .btn { font-size: 15px; padding: 12px 20px; } }
+.hero-banner .hb-art { object-position: 24% center; width: 56%; max-width: none; }
+.hero-banner .hb-text { max-width: 58%; }
+@media (min-width: 700px) { .hero-banner .hb-art { width: 60%; object-position: 40% center; } .hero-banner .hb-text { max-width: 50%; } }

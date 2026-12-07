@@ -2,7 +2,7 @@
 //  1순위 안드로이드 앱의 공유 기능(Capacitor Share)  2순위 브라우저 공유창(폰 크롬/사파리)  3순위 링크 복사
 import { toast } from './dom.js';
 
-export async function shareLink({ title = '모두의 광고', text = '', url = location.href } = {}) {
+export async function shareLink({ title = '참말로유', text = '', url = location.href } = {}) {
   try {
     const cap = window.Capacitor?.Plugins?.Share;
     if (cap?.share) { await cap.share({ title, text, url, dialogTitle: '공유하기' }); return; }

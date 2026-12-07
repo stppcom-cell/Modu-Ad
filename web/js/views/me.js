@@ -72,7 +72,7 @@ export async function render() {
       h('a', { href: 'delete-account.html', target: '_blank', rel: 'noopener' }, '계정 삭제 안내', icon('chevronRight', 18)),
       h('button', { onclick: async () => { await signOut(); go('/login', { replace: true }); } }, '로그아웃'),
       h('button', { class: 'danger-text', onclick: withdraw }, '회원 탈퇴')),
-    h('p', { class: 'hint center', style: { padding: '8px' } }, '모두의 광고'));
+    h('p', { class: 'hint center', style: { padding: '8px' } }, '참말로유'));
 
   const tabsEl = h('div', { class: 'me-tabs' });
   function drawTab() {

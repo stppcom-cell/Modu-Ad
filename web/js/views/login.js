@@ -26,9 +26,9 @@ export async function render() {
   const googleBtn = providerButton('btn-google', GOOGLE_G, 'Google로 시작하기', 'google');
 
   const el = h('main', { class: 'login' },
-    h('div', { class: 'logo' }, h('img', { class: 'brand-img', src: 'icons/brand-256.png', alt: '모두의 광고 앱 아이콘', width: 132, height: 132 })),
-    h('div', null, h('h1', null, '모두의 광고'),
-      h('p', { class: 'tag' }, '누구나, ', h('b', null, '무료로'), ', 자유롭게 ', h('b', null, '광고'), '하는 플랫폼!')),
+    h('div', { class: 'logo' }, h('img', { class: 'brand-img', src: 'icons/brand-256.png', alt: '참말로유 앱 아이콘', width: 132, height: 132 })),
+    h('div', null, h('h1', { class: 'brand-name' }, '참말로유'),
+      h('p', { class: 'tag' }, '누구나 ', h('b', null, '무료광고'), '! 우리 동네를 알려보세요')),
     h('div', { class: 'perks' },
       h('div', null, '🎁 가입하면 100P 선물'),
       h('div', null, '📍 우리 동네 맞춤 노출'),

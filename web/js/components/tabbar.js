@@ -20,7 +20,7 @@ const ITEMS = [
 /** active: 지금 화면 id / extra: (PC 왼쪽 메뉴에만 보이는) 추가 요소 */
 export function tabbar(active, extra) {
   return h('nav', { class: 'tabbar', 'aria-label': '메인 메뉴' },
-    h('div', { class: 'side-brand' }, svgEl(appLogo(36)), h('b', null, '모두의 광고')),
+    h('div', { class: 'side-brand' }, svgEl(appLogo(36)), h('b', { class: 'brand-name' }, '참말로유')),
     ITEMS.map((it) => h('button', { class: `${it.id === active ? 'active' : ''} ${it.cls || ''}`, onclick: it.onclick, 'aria-label': it.label },
       it.cls ? h('span', { class: 'plus-circle' }, icon(it.icon, 28)) : icon(it.icon, 25),
       h('span', null, it.label))),

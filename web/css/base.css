@@ -1,13 +1,14 @@
 /* 기본 색/글꼴/레이아웃. 색을 바꾸고 싶으면 :root 의 값만 고치면 앱 전체가 바뀌어요. */
 :root {
-  --bg: #f3fbf8;
-  --bg2: #f3fbf8;
+  --bg: #effbf6;
+  --bg2: #effbf6;
+  --display: 'Jua', 'Pretendard Variable', 'Pretendard', sans-serif;
   --card: #ffffff;
   --text: #163029;
   --muted: #5f7a71;
   --line: #dcefe7;
-  --primary: #10a373;
-  --primary-dark: #0a8660;
+  --primary: #12b886;
+  --primary-dark: #0b9a6c;
   --primary-soft: #e0f7ee;
   --blue: #10a373;
   --blue-soft: #e0f7ee;
@@ -73,11 +74,14 @@ h1, h2, h3, p { margin: 0; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 #splash {
-  /* 전체 화면 시작 화면: 아이콘 그림 색(보라→파랑)과 같은 바탕이 화면 끝까지 꽉 차요 */
+  /* 전체 화면 시작 화면: 민트 하늘색 바탕이 화면 끝까지 꽉 차요 */
   position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: grid; place-items: center; z-index: 50; overflow: hidden;
-  background: linear-gradient(150deg, #7d3bf7 0%, #5666f7 50%, #0493f9 100%);
+  background: radial-gradient(circle at 50% 38%, #f4fffa 0%, #c9f5e6 45%, #8fe3c6 100%);
 }
-#splash img { width: min(100vw, 100dvh, 640px); height: auto; aspect-ratio: 1; display: block; border-radius: 0; box-shadow: none; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); animation: splashPop .6s ease-out both; }
+#splash .sp-card { display: flex; flex-direction: column; align-items: center; gap: 6px; animation: splashPop .6s ease-out both; }
+#splash img { width: min(46vw, 210px); height: auto; aspect-ratio: 1; border-radius: 50%; border: 5px solid #fff; box-shadow: 0 14px 34px rgba(10, 134, 96, .28); }
+#splash b { margin-top: 14px; font-family: 'Jua', 'Pretendard Variable', sans-serif; font-weight: 400; font-size: 46px; letter-spacing: -1px; color: #12b886; text-shadow: 0 2px 0 #fff, 0 0 10px #fff; }
+#splash span { font-weight: 800; font-size: 16px; color: #1e5a47; }
 @keyframes splashPop { from { opacity: 0; transform: scale(.88); } }
 
 /* 큰 화면(태블릿/PC)에서는 앱 폭과 글자를 키워서 작아 보이지 않게 해요 */

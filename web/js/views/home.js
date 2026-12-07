@@ -10,7 +10,7 @@ import { loadRegions, regionLabel } from '../lib/regions.js';
 import { friendlyError } from '../lib/errors.js';
 import { go } from '../router.js';
 import { attendanceCard } from '../components/attendance.js';
-import { megaphoneSvg, heroArt } from '../lib/brand.js';
+import { appLogo } from '../lib/brand.js';
 
 // 카테고리 아이콘(이모지). 새 카테고리는 기본 아이콘(🏷️)을 써요.
 const CAT_EMOJI = { biz: '🏪', event: '🎁', town: '📍', etc: '✨', service: '🛠️' };
@@ -49,7 +49,7 @@ export async function render({ query } = {}) {
   function drawHead() {
     fill(regionBtn, icon('pin', 16), (f.region === '' ? '전국 전체' : (f.region || state.profile?.region_code ? regionLabel(f.region || state.profile.region_code) : '전국 전체')), icon('chevronDown', 16));
     fill(head,
-      h('span', { class: 'brand' }, svgEl(`<span class="app-logo" style="width:34px;height:34px;border-radius:10px">${megaphoneSvg(22)}</span>`), '모두의 광고'),
+      h('span', { class: 'brand' }, svgEl(appLogo(36)), h('span', null, h('b', { class: 'brand-name' }, '참말로유'), h('small', { class: 'brand-sub' }, '누구나 무료광고!'))),
       state.profile
         ? h('button', { class: 'point-pill', 'aria-label': '내 포인트', onclick: () => go('/rewards') }, h('span', { class: 'coin' }, 'P'), state.profile.is_admin ? '무제한' : fmtNum(state.profile.points))
         : h('button', { class: 'btn primary small', onclick: () => go('/login') }, '로그인'));
@@ -121,10 +121,12 @@ export async function render({ query } = {}) {
       h('button', { class: 'btn primary top-cta', onclick: () => go('/compose') }, icon('plus', 18), '광고 등록하기')),
     // 환영 배너
     h('section', { class: 'hero-banner' },
-      h('div', { class: 'hb-text' }, h('p', null, '누구나 부담 없이,'), h('h2', null, '모두의 광고'),
-        h('small', null, '원하는 내용을 자유롭게!\n지금 바로 광고해보세요!'),
-        h('button', { class: 'btn primary', onclick: () => go('/compose') }, '무료로 광고하기 ›')),
-      h('div', { class: 'hb-art' }, svgEl(heroArt()))),
+      h('div', { class: 'hb-text' }, h('h2', null, '우리 가게를', h('br'), h('em', null, '무료'), '로 알려보세요!'),
+        h('small', null, '광고비 걱정 없이,\n누구나 쉽게 시작하는 무료광고'),
+        h('div', { class: 'hb-btns' },
+          h('button', { class: 'btn primary', onclick: () => go('/compose') }, icon('edit', 16), '무료 광고 등록하기'),
+          h('button', { class: 'btn outline', onclick: () => document.querySelector('.cat-tiles')?.scrollIntoView({ behavior: 'smooth' }) }, icon('search', 16), '광고 둘러보기'))),
+      h('img', { class: 'hb-art', src: 'icons/hero-banner.webp', alt: '', width: 459, height: 225, loading: 'eager' })),
     attend ? h('div', { style: { padding: '0 16px' } }, attend.el) : '',
     tilesEl,
     h('div', { class: 'sec-head' }, h('h3', null, '새로 올라온 광고 ', h('span', { 'aria-hidden': 'true' }, '🔥')), regionBtn),

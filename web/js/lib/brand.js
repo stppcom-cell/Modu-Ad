@@ -10,8 +10,8 @@ export function megaphoneSvg(size = 28, { body = '#ffffff', ray = '#ffc83d', inn
 }
 
 export function appLogo(size = 92) {
-  const inner = Math.round(size * 0.62);
-  return `<span class="app-logo" style="width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.28)}px">${megaphoneSvg(inner)}</span>`;
+  // 참말로유 마스코트(동그란 얼굴)
+  return `<img class="app-logo" src="icons/mascot.webp" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;border-radius:50%">`;
 }
 
 /** 홈 배너 그림: 확성기 + 하트/별 (직접 그린 단순 도형) */

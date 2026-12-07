@@ -196,7 +196,7 @@ export async function render({ params }) {
           h('div', { class: 'grow' }, h('b', null, post.nickname), h('div', { class: 'meta' }, `${post.region_name || ''} · ${timeAgo(post.created_at)}`)),
           post.reward_level > 0 ? h('span', { class: 'badge reward' }, `열람 보상 +${post.reward_level * (state.settings.view_reward_unit || 10)}P`) : ''),
         h('div', { class: 'post-actions' }, likeBtn, h('button', null, icon('comment', 20), h('span', null, fmtNum(post.comment_count))),
-          h('button', { 'aria-label': '공유', onclick: () => { const tt = splitPost(post.content).title; return shareLink({ title: tt || '모두의 광고', text: `[모두의 광고] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin + location.pathname}#/post/${post.id}` }); } }, icon('share', 20), h('span', null, '공유'))),
+          h('button', { 'aria-label': '공유', onclick: () => { const tt = splitPost(post.content).title; return shareLink({ title: tt || '참말로유', text: `[참말로유] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin + location.pathname}#/post/${post.id}` }); } }, icon('share', 20), h('span', null, '공유'))),
         bodyWrap,
         placeEl,
         h('div', { class: 'd-h', style: { marginTop: '22px' } }, '댓글'),

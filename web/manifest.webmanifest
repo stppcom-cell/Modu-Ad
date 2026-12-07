@@ -1,6 +1,6 @@
 {
-  "name": "모두의 광고",
-  "short_name": "모두의 광고",
+  "name": "참말로유",
+  "short_name": "참말로유",
   "description": "우리 동네에서 누구나 무료로 홍보하는 지역 기반 광고 플랫폼",
   "start_url": "./",
   "display": "standalone",
