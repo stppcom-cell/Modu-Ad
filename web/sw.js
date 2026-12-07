@@ -1,7 +1,7 @@
 // 서비스 워커: 앱 파일(코드/아이콘/지역목록)을 기기에 저장해서 두 번째 방문부터 빠르고 데이터를 거의 안 써요.
 // 로그인/DB 통신(supabase.co)은 절대 저장하지 않아요 (개인정보 보호).
 // 앱을 업데이트했는데 옛날 화면이 보이면 아래 VERSION 숫자만 올려 주세요.
-const VERSION = 'v19';
+const VERSION = 'v20';
 const CACHE = `modu-ad-${VERSION}`;
 
 self.addEventListener('install', (e) => { self.skipWaiting(); });
