@@ -26,7 +26,6 @@
   "devDependencies": {
     "@capacitor/cli": "^6.1.2",
     "@supabase/supabase-js": "^2.45.4",
-    "esbuild": "^0.21.5",
-    "leaflet": "1.9.4"
+    "esbuild": "^0.21.5"
   }
 }

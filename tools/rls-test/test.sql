@@ -8,27 +8,27 @@ declare
   A uuid := '11111111-1111-1111-1111-111111111111'; B uuid := '22222222-2222-2222-2222-222222222222';
   av jsonb := '{"face":0,"skin":3,"hair":2,"hairColor":0,"brow":1,"eye":4,"mouth":1,"blush":1,"top":0,"topColor":0,"cap":false,"glasses":true,"bag":false}';
   code text; pid uuid; cid uuid; n int; v text; pts int; C uuid := '33333333-3333-3333-3333-333333333333'; r json;
-  procedure_dummy int;
+  procedure_dummy int; r2 json;
 begin
   insert into auth.users(id, raw_user_meta_data) values (A,'{"full_name":"에이"}'),(B,'{"name":"비"}');
   select referral_code into code from profiles where id=A;
 
   perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
-  perform complete_onboarding('에이','에이사장','business','BS-01-01',array['food'],av,null);
+  perform complete_onboarding('에이','에이사장','business','BS-01-01',array['biz'],av,null);
   reset role;
   perform set_config('request.jwt.claim.sub', B::text, true); set local role authenticated;
-  perform complete_onboarding('비','비님','personal','BS-01-02',array['food'],av,code);
+  perform complete_onboarding('비','비님','personal','BS-01-02',array['biz'],av,code);
   reset role;
   select points into pts from profiles where id=A; insert into results values ('가입 100P + 친구 추천 1000P (추천인)', pts=1100);
   select points into pts from profiles where id=B; insert into results values ('가입 100P + 친구 추천 500P (가입자)', pts=600);
 
   -- A 가 글 작성 (매번 100P)
   perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
-  pid := create_post('business','오늘 오픈한 카페예요','food','BS-01-01',array[A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.webp'],'카페',35.16,129.16,3);
+  pid := create_post('business','오늘 오픈한 카페예요','biz','BS-01-01',array[A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.webp'],'카페',35.16,129.16,3);
   reset role; insert into results values ('A가 글을 올릴 수 있다', pid is not null);
   select points into pts from profiles where id=A; insert into results values ('글 1개 등록 = 100P 차감', pts=1000);
   perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
-  perform create_post('business','두번째 글','food',null,'{}',null,null,null,2);
+  perform create_post('business','두번째 글','biz',null,'{}',null,null,null,2);
   reset role; select points into pts from profiles where id=A; insert into results values ('두번째 글도 100P 차감', pts=900);
 
   -- ★ 남의 글 수정/삭제 시도 (B 가 A 의 글을)
@@ -85,13 +85,13 @@ begin
 
   -- 입력 검사
   begin set local role authenticated; perform set_config('request.jwt.claim.sub', A::text, true);
-    perform create_post('personal','남의 사진 경로','food',null,array[B::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.webp'],null,null,null,1); reset role; insert into results values ('남의 폴더 사진을 내 글에 붙일 수 없다', false);
+    perform create_post('personal','남의 사진 경로','biz',null,array[B::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.webp'],null,null,null,1); reset role; insert into results values ('남의 폴더 사진을 내 글에 붙일 수 없다', false);
   exception when others then reset role; insert into results values ('남의 폴더 사진을 내 글에 붙일 수 없다', sqlerrm like '%invalid_image_path%'); end;
   begin set local role authenticated; perform set_config('request.jwt.claim.sub', A::text, true);
-    perform create_post('personal','별점 9','food',null,'{}',null,null,null,9); reset role; insert into results values ('열람 보상 별점은 0~5만 가능', false);
+    perform create_post('personal','별점 9','biz',null,'{}',null,null,null,9); reset role; insert into results values ('열람 보상 별점은 0~5만 가능', false);
   exception when others then reset role; insert into results values ('열람 보상 별점은 0~5만 가능', sqlerrm like '%invalid_reward_level%'); end;
   begin set local role authenticated; perform set_config('request.jwt.claim.sub', A::text, true);
-    perform create_post('personal','사진 6장','food',null,array['a','b','c','d','e','f'],null,null,null,1); reset role; insert into results values ('사진은 5장까지만', false);
+    perform create_post('personal','사진 6장','biz',null,array['a','b','c','d','e','f'],null,null,null,1); reset role; insert into results values ('사진은 5장까지만', false);
   exception when others then reset role; insert into results values ('사진은 5장까지만', sqlerrm like '%too_many_images%'); end;
   begin set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
     perform change_avatar('{"hair":99}'::jsonb); reset role; insert into results values ('잘못된 아바타 값은 거부', false);
@@ -135,13 +135,13 @@ begin
   -- 포인트가 모자라면 글을 못 올린다
   insert into auth.users(id, raw_user_meta_data) values (C,'{"name":"씨"}');
   perform set_config('request.jwt.claim.sub', C::text, true); set local role authenticated;
-  perform complete_onboarding('씨','씨님','personal','BS-01-01',array['food'],av,null); reset role;
+  perform complete_onboarding('씨','씨님','personal','BS-01-01',array['biz'],av,null); reset role;
   select points into pts from profiles where id=C; insert into results values ('가입만 해도 100P 지급', pts=100);
   set local role authenticated; perform set_config('request.jwt.claim.sub', C::text, true);
-  perform create_post('personal','첫 글','food',null,'{}',null,null,null,0); reset role;
+  perform create_post('personal','첫 글','biz',null,'{}',null,null,null,0); reset role;
   select points into pts from profiles where id=C; insert into results values ('가입 포인트 100P 로 글 1개 등록 → 0P', pts=0);
   begin set local role authenticated; perform set_config('request.jwt.claim.sub', C::text, true);
-    perform create_post('personal','포인트 없음','food',null,'{}',null,null,null,0); reset role; insert into results values ('포인트가 모자라면 글 등록 불가', false);
+    perform create_post('personal','포인트 없음','biz',null,'{}',null,null,null,0); reset role; insert into results values ('포인트가 모자라면 글 등록 불가', false);
   exception when others then reset role; insert into results values ('포인트가 모자라면 글 등록 불가', sqlerrm like '%not_enough_points%'); end;
   begin set local role authenticated; perform set_config('request.jwt.claim.sub', C::text, true);
     perform claim_login_bonus(); update profiles set login_streak=999 where id=C; reset role; insert into results values ('★ 연속 로그인 일수를 직접 조작할 수 없다', false);
@@ -150,8 +150,68 @@ begin
   -- 로그인 안 한 사람(anon)
   begin set local role anon; perform 1 from posts; reset role; insert into results values ('로그인 안 하면 글을 볼 수 없다', false);
   exception when others then reset role; insert into results values ('로그인 안 하면 글을 볼 수 없다', true); end;
-  begin set local role anon; perform * from get_feed(); reset role; insert into results values ('로그인 안 하면 피드 함수를 쓸 수 없다', false);
-  exception when others then reset role; insert into results values ('로그인 안 하면 피드 함수를 쓸 수 없다', true); end;
+  begin set local role anon; perform * from get_feed(); reset role; insert into results values ('비회원도 글 목록은 볼 수 있다(둘러보기)', true);
+  exception when others then reset role; insert into results values ('비회원도 글 목록은 볼 수 있다(둘러보기)', false); end;
+  begin set local role anon; perform * from get_post(pid); perform * from get_comments(pid); reset role; insert into results values ('비회원도 글/댓글 보기 가능', true);
+  exception when others then reset role; insert into results values ('비회원도 글/댓글 보기 가능', false); end;
+  begin set local role anon; perform create_post('personal','비회원 글','biz',null,'{}',null,null,null,0); reset role; insert into results values ('★ 비회원은 글을 쓸 수 없다', false);
+  exception when others then reset role; insert into results values ('★ 비회원은 글을 쓸 수 없다', true); end;
+  begin set local role anon; perform toggle_like(pid); reset role; insert into results values ('★ 비회원은 좋아요를 누를 수 없다', false);
+  exception when others then reset role; insert into results values ('★ 비회원은 좋아요를 누를 수 없다', true); end;
+  begin set local role anon; perform admin_list_users(); reset role; insert into results values ('★ 비회원은 회원목록을 볼 수 없다', false);
+  exception when others then reset role; insert into results values ('★ 비회원은 회원목록을 볼 수 없다', true); end;
+
+  -- ===== 012: 관리자 / 사진 순서 =====
+  insert into auth.users(id, email, raw_user_meta_data) values ('44444444-4444-4444-4444-444444444444','stppcom@gmail.com','{"name":"관리"}');
+  update profiles set is_admin = true where id = (select id from auth.users where lower(email)='stppcom@gmail.com');
+  perform set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444', true); set local role authenticated;
+  perform complete_onboarding('관리','관리자님','business','BS-01-01',array['biz'],av,null);
+  reset role;
+  update profiles set points = 0, is_admin = true where id='44444444-4444-4444-4444-444444444444';
+  perform set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444', true); set local role authenticated;
+  for n in 1..12 loop perform create_post('business','관리자 글 '||n,'biz','BS',null,'서울시 어딘가',null,null,0); end loop;
+  reset role;
+  select points into pts from profiles where id='44444444-4444-4444-4444-444444444444';
+  insert into results values ('관리자는 포인트 0이어도 글을 12개 올릴 수 있다(무제한, 시/도 전체 노출)', pts=0 and (select count(*) from posts where author_id='44444444-4444-4444-4444-444444444444')=12);
+  -- 일반 회원이 어느 단계 지역이든 글쓰기 (시/도 전체, 구 전체)
+  update profiles set points = 500 where id=A;
+  perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
+  perform create_post('business','시전체','biz','BS',null,null,null,null,0);
+  perform create_post('business','구전체','biz','BS-01',null,null,null,null,0);
+  reset role; insert into results values ('노출지역을 시/도·구/군 단위로도 글 등록 가능', true);
+  -- 일반 회원이 관리자 기능 사용 시도
+  begin set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
+    perform admin_grant_points(B, 99999, 'x'); reset role; insert into results values ('★ 일반 회원은 포인트를 지급할 수 없다', false);
+  exception when others then reset role; insert into results values ('★ 일반 회원은 포인트를 지급할 수 없다', sqlerrm like '%forbidden%'); end;
+  begin set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
+    perform admin_list_users(); reset role; insert into results values ('★ 일반 회원은 회원 목록을 볼 수 없다', false);
+  exception when others then reset role; insert into results values ('★ 일반 회원은 회원 목록을 볼 수 없다', sqlerrm like '%forbidden%'); end;
+  begin set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
+    update profiles set is_admin = true where id = B; reset role; insert into results values ('★ 스스로 관리자가 될 수 없다', false);
+  exception when others then reset role; insert into results values ('★ 스스로 관리자가 될 수 없다', true); end;
+  -- 관리자 포인트 지급
+  select points into pts from profiles where id=B;
+  perform set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444', true); set local role authenticated;
+  perform admin_grant_points(B, 700, '이벤트'); r := (select json_agg(x) from admin_list_users('비님') x);
+  reset role;
+  insert into results values ('관리자는 회원에게 포인트를 지급할 수 있다', (select points from profiles where id=B)=pts+700 and r::text like '%비님%');
+  insert into results values ('지급 내역이 기록된다(admin_grant)', exists(select 1 from point_ledger where user_id=B and reason='admin_grant' and delta=700));
+  begin set local role authenticated; perform set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444', true);
+    perform admin_grant_points(B, -99999999, null); reset role; insert into results values ('지급 한도(±100만) 초과 거부', false);
+  exception when others then reset role; insert into results values ('지급 한도(±100만) 초과 거부', sqlerrm like '%invalid_amount%'); end;
+  -- 사진 순서 변경
+  update posts set image_paths = array[A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1.webp', A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2.webp', A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3.webp'] where id=pid;
+  perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
+  perform reorder_post_images(pid, array[A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3.webp', A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1.webp', A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2.webp']);
+  reset role;
+  insert into results values ('내 글 사진 순서를 바꿀 수 있다', (select image_paths[1] from posts where id=pid) like '%aaa3.webp');
+  begin set local role authenticated; perform set_config('request.jwt.claim.sub', A::text, true);
+    perform reorder_post_images(pid, array[A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3.webp', A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa9.webp', A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2.webp']);
+    reset role; insert into results values ('★ 순서 변경으로 다른 사진을 끼워 넣을 수 없다', false);
+  exception when others then reset role; insert into results values ('★ 순서 변경으로 다른 사진을 끼워 넣을 수 없다', sqlerrm like '%invalid_image_order%'); end;
+  begin set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
+    perform reorder_post_images(pid, (select image_paths from posts where id=pid)); reset role; insert into results values ('★ 남의 글 사진 순서를 바꿀 수 없다', false);
+  exception when others then reset role; insert into results values ('★ 남의 글 사진 순서를 바꿀 수 없다', sqlerrm like '%forbidden%'); end;
 
   -- 신고 3건 → 자동 숨김
   insert into auth.users(id) select gen_random_uuid() from generate_series(1,3);

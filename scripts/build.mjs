@@ -28,7 +28,4 @@ const vendor = path.join(out, 'vendor');
 fs.mkdirSync(vendor, { recursive: true });
 const copy = (from, to) => fs.existsSync(from) ? fs.copyFileSync(from, path.join(vendor, to)) : console.log(`(건너뜀) ${from}`);
 copy('node_modules/@supabase/supabase-js/dist/umd/supabase.js', 'supabase.js');
-copy('node_modules/leaflet/dist/leaflet.js', 'leaflet.js');
-copy('node_modules/leaflet/dist/leaflet.css', 'leaflet.css');
-if (fs.existsSync('node_modules/leaflet/dist/images')) fs.cpSync('node_modules/leaflet/dist/images', path.join(vendor, 'images'), { recursive: true });
 console.log('✅ dist/ 빌드 완료');
