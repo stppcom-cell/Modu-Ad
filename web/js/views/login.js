@@ -1,3 +1,4 @@
+import { go } from '../router.js';
 import { h, svgEl, toast } from '../lib/dom.js';
 import { signInWith } from '../services/auth.js';
 import { friendlyError } from '../lib/errors.js';
@@ -33,7 +34,8 @@ export async function render() {
       h('div', null, '📍 우리 동네 맞춤 노출'),
       h('div', null, '🧸 나만의 아바타'),
       h('div', null, '📅 출석체크 포인트')),
-    h('div', { class: 'col', style: { gap: '10px' } }, kakaoBtn, googleBtn),
+    h('div', { class: 'col', style: { gap: '10px' } }, kakaoBtn, googleBtn,
+      h('button', { class: 'btn ghost', onclick: () => go('/home') }, '로그인 없이 둘러보기')),
     h('p', { class: 'legal' }, '시작하면 ',
       h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, '개인정보처리방침'),
       '에 동의하는 것으로 봅니다.'));

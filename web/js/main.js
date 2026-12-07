@@ -11,9 +11,9 @@ import { signOut } from './services/auth.js';
 
 const app = document.getElementById('app');
 const splash = document.getElementById('splash');
-// 스플래시(앱 아이콘 화면)는 최소 0.9초 보여줘요
+// 스플래시(앱 아이콘 화면)는 최소 1.2초 보여줘요
 const splashStart = Date.now();
-const hideSplash = () => setTimeout(() => splash?.remove(), Math.max(0, 900 - (Date.now() - splashStart)));
+const hideSplash = () => setTimeout(() => splash?.remove(), Math.max(0, 1200 - (Date.now() - splashStart)));
 
 route('/login', () => import('./views/login.js'));
 route('/onboarding', () => import('./views/onboarding.js'));
@@ -50,7 +50,8 @@ function errorScreen(e) {
 }
 
 async function guard(path) {
-  if (!state.session) return path === '/login' ? null : '/login';
+  // 로그인 안 해도 홈(둘러보기)과 글 보기는 열려 있어요. 글쓰기·포인트·마이 등은 로그인 필요
+  if (!state.session) return (path === '/login' || path === '/home' || path.startsWith('/post/')) ? null : '/login';
   if (!state.profile?.onboarded) return path === '/onboarding' ? null : '/onboarding';
   if (path === '/login' || path === '/onboarding') return '/home';
   return null;

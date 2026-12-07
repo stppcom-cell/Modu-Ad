@@ -34,11 +34,3 @@ export function loadStyle(key, urls) {
   if (!jobs.has(key)) jobs.set(key, tryUrls(() => Object.assign(document.createElement('link'), { rel: 'stylesheet' }), urls));
   return jobs.get(key);
 }
-
-export async function loadLeaflet() {
-  await Promise.all([
-    loadStyle('leaflet-css', ['vendor/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css']),
-    loadScript('leaflet-js', ['vendor/leaflet.js', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js']),
-  ]);
-  return window.L;
-}

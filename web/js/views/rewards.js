@@ -13,7 +13,7 @@ import { kstToday, currentStreak, luckyText } from '../lib/points.js';
 const REASON = {
   login_bonus: '출석체크', referral_referrer: '친구 추천 보상', referral_welcome: '추천 가입 보상',
   view_reward: '글 열람 보상', view_reward_paid: '내 글 열람 보상 지급', avatar_change: '아바타 변경', extra_post: '광고 등록',
-  signup_bonus: '가입 축하 포인트', login_streak: '연속 출석 보너스', login_lucky: '🎲 출석 당첨 보너스', post_cost: '광고 등록',
+  signup_bonus: '가입 축하 포인트', login_streak: '연속 출석 보너스', login_lucky: '🎲 출석 당첨 보너스', post_cost: '광고 등록', admin_grant: '🎁 관리자 지급',
 };
 
 export async function render() {

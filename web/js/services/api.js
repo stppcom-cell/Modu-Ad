@@ -45,6 +45,12 @@ export async function updatePostContent(id, content) {
   const { error } = await sb().from('posts').update({ content }).eq('id', id);
   if (error) throw error;
 }
+// 글 수정: 바뀐 칸(내용·위치)만 보냄
+export async function updatePost(id, fields) {
+  const { error } = await sb().from('posts').update(fields).eq('id', id);
+  if (error) throw error;
+}
+export const reorderImages = (id, paths) => rpc('reorder_post_images', { p_post_id: id, p_paths: paths });
 export async function deletePost(id) {
   const { error } = await sb().from('posts').delete().eq('id', id);
   if (error) throw error;
@@ -104,4 +110,6 @@ export async function referralCount() {
 export const adminStats = () => rpc('admin_stats');
 export const adminReports = () => rpc('admin_list_reports', { p_limit: 50 });
 export const adminSetStatus = (id, status) => rpc('admin_set_post_status', { p_post_id: id, p_status: status });
+export const adminUsers = (q) => rpc('admin_list_users', { p_query: q || null, p_limit: 30 });
+export const adminGrant = (userId, delta, memo) => rpc('admin_grant_points', { p_user: userId, p_delta: delta, p_memo: memo || null });
 export const adminHandled = (id) => rpc('admin_mark_report_handled', { p_report_id: id });

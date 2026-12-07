@@ -73,10 +73,11 @@ h1, h2, h3, p { margin: 0; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 #splash {
-  position: fixed; inset: 0; display: grid; place-items: center; z-index: 50;
-  background: #ffffff; /* 시작 화면은 흰색 */
+  /* 전체 화면 시작 화면: 아이콘 그림 색(보라→파랑)과 같은 바탕이 화면 끝까지 꽉 차요 */
+  position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: grid; place-items: center; z-index: 50; overflow: hidden;
+  background: linear-gradient(150deg, #7d3bf7 0%, #5666f7 50%, #0493f9 100%);
 }
-#splash img { width: min(54vw, 300px); height: auto; aspect-ratio: 1; border-radius: 12%; box-shadow: 0 12px 36px rgba(20, 30, 90, .18); animation: splashPop .6s ease-out both; }
+#splash img { width: min(100vw, 100dvh, 640px); height: auto; aspect-ratio: 1; display: block; border-radius: 0; box-shadow: none; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); animation: splashPop .6s ease-out both; }
 @keyframes splashPop { from { opacity: 0; transform: scale(.88); } }
 
 /* 큰 화면(태블릿/PC)에서는 앱 폭과 글자를 키워서 작아 보이지 않게 해요 */

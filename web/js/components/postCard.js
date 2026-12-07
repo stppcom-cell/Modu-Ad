@@ -22,6 +22,7 @@ export function postCard(p, { onChanged } = {}) {
   likeBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
     if (busy) return;
+    if (!state.session) { toast('로그인이 필요해요'); go('/login'); return; }
     busy = true;
     try {
       const nowLiked = await toggleLike(p.id);

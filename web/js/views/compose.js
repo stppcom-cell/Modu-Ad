@@ -1,4 +1,4 @@
-// 광고 등록(+버튼): 사진 최대 5장(자동 리사이즈/압축) · 제목 · 상세내용 · 위치(지도) · 카테고리 · 열람 보상 별점
+// 광고 등록(+버튼): 사진 최대 5장(자동 리사이즈/압축) · 제목 · 상세내용 · 위치(지명·주소 글) · 카테고리 · 열람 보상 별점
 // 글 1개를 올릴 때마다 포인트(기본 100P)가 들어요. 계산과 검사는 서버가 해요.
 import { h, add, fill, icon, toast, fmtNum } from '../lib/dom.js';
 import { state, TABS, categoryById } from '../state.js';
@@ -7,7 +7,6 @@ import { uploadImages, removeFiles } from '../services/storage.js';
 import { refreshPoints } from '../services/auth.js';
 import { previewUrl } from '../lib/image.js';
 import { subbar } from '../components/tabbar.js';
-import { pickLocation } from '../components/mapPicker.js';
 import { pickRegion } from '../components/regionPicker.js';
 import { starSelector } from '../components/stars.js';
 import { loadRegions, regionFull } from '../lib/regions.js';
@@ -21,9 +20,10 @@ export async function render() {
   await loadRegions();
   const d = {
     tab: state.profile.member_type || 'personal', title: '', body: '', category: state.profile.interests?.[0] || null,
-    region: state.profile.region_code, files: [], place: null, rewardLevel: 1,
+    region: state.profile.region_code, files: [], place: '', rewardLevel: 1,
   };
   const unit = state.settings.view_reward_unit || 10;
+  const unlimited = !!state.profile.is_admin;   // 관리자: 포인트 없이 무제한 (서버가 한 번 더 확인)
   const cost = state.settings.post_cost ?? 100;
 
   const root = h('main', { class: 'page no-nav compose' });
@@ -34,6 +34,8 @@ export async function render() {
   const count = h('span', { class: 'hint' }, `0 / ${BODY_MAX}`);
   const photoBox = h('div');
   const optBox = h('div');
+  const placeIn = h('input', { class: 'input', maxlength: 80, placeholder: '예: 해운대 달맞이길 / 부산 해운대구 우동 123', 'aria-label': '위치(지명이나 주소)' });
+  placeIn.addEventListener('input', () => { d.place = placeIn.value; });
   const submit = h('button', { class: 'btn primary' });
 
   titleIn.addEventListener('input', () => { d.title = titleIn.value; });
@@ -83,12 +85,7 @@ export async function render() {
         state.categories.map((c) => h('button', { class: `chip cat ${d.category === c.id ? 'sel' : ''}`, onclick: () => { d.category = d.category === c.id ? null : c.id; drawOptions(); } }, c.name))),
       cat ? '' : h('p', { class: 'hint', style: { marginTop: '6px' } }, '선택하지 않아도 돼요.'),
       h('button', { class: 'opt-row', onclick: async () => {
-        const r = await pickLocation(d.place);
-        if (r === undefined) return;
-        d.place = r; drawOptions();
-      } }, icon('pin', 20), h('span', null, '위치 선택'), h('span', { class: 'val' }, d.place ? (d.place.name || '지도에서 선택함') : '선택 안 함', icon('chevronRight', 16))),
-      h('button', { class: 'opt-row', onclick: async () => {
-        const r = await pickRegion({ value: d.region, minLevel: 2, title: '노출 지역' });
+        const r = await pickRegion({ value: d.region, minLevel: 1, title: '노출 지역 (시·구·동 어디든 선택)' });
         if (r) { d.region = r; drawOptions(); }
       } }, icon('target', 20), h('span', null, '노출 지역'), h('span', { class: 'val' }, regionFull(d.region))),
       h('div', { class: 'opt-row', style: { flexWrap: 'wrap' } },
@@ -98,13 +95,14 @@ export async function render() {
 
   function drawCostBox() {
     const pts = state.profile.points || 0;
-    const enough = pts >= cost;
+    const enough = unlimited || pts >= cost;
     fill(costBox, h('div', { class: `quota-box ${enough ? 'ok' : ''}` },
-      enough
+      unlimited ? '관리자 계정: 포인트 없이 무제한으로 올릴 수 있어요.'
+      : enough
         ? `광고 1개를 올릴 때마다 ${fmtNum(cost)}P가 사용돼요. (보유 ${fmtNum(pts)}P)`
         : `포인트가 부족해요. 등록에는 ${fmtNum(cost)}P가 필요해요. (보유 ${fmtNum(pts)}P) · 매일 출석체크하면 포인트를 받을 수 있어요.`));
     submit.disabled = !enough;
-    submit.textContent = enough ? `${fmtNum(cost)}P로 등록하기` : '포인트가 부족해요';
+    submit.textContent = unlimited ? '등록하기' : enough ? `${fmtNum(cost)}P로 등록하기` : '포인트가 부족해요';
   }
 
   submit.addEventListener('click', async () => {
@@ -118,7 +116,7 @@ export async function render() {
       try {
         await api.createPost({
           tab: d.tab, content: joinPost(title, d.body), category: d.category, region: d.region, imagePaths: paths,
-          placeName: d.place?.name || null, lat: d.place?.lat ?? null, lng: d.place?.lng ?? null, rewardLevel: d.rewardLevel,
+          placeName: d.place.trim() || null, lat: null, lng: null, rewardLevel: d.rewardLevel,
         });
       } catch (e) {
         await removeFiles(paths.flatMap((p) => [p, p.replace(/\.(webp|jpg)$/, '_t.$1')])); // 글 등록이 실패하면 사진도 정리
@@ -126,7 +124,7 @@ export async function render() {
       }
       d.files.forEach((p) => URL.revokeObjectURL(p.url));
       await refreshPoints().catch(() => {});
-      toast(`광고를 등록했어요! 🎉 (-${fmtNum(cost)}P)`);
+      toast(unlimited ? '광고를 등록했어요! 🎉' : `광고를 등록했어요! 🎉 (-${fmtNum(cost)}P)`);
       state.homeFilter = null;
       go('/home', { replace: true });
     } catch (e) {
@@ -145,6 +143,7 @@ export async function render() {
       photoBox,
       h('div', { class: 'block-title' }, '제목'), titleIn,
       h('div', { class: 'block-title' }, '상세 내용'), ta, h('div', { class: 'row between', style: { marginTop: '4px' } }, h('span', { class: 'hint' }, '사진은 올릴 때 자동으로 작게 줄여져요'), count),
+      h('div', { class: 'block-title' }, '위치 (지명이나 주소)'), placeIn,
       h('div', { class: 'block-title' }, '올릴 탭'), tabsEl,
       optBox,
       fileInput,

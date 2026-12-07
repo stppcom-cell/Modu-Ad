@@ -22,7 +22,7 @@ export async function render({ query } = {}) {
   await loadRegions();
   const f = state.homeFilter || (state.homeFilter = { tab: null, category: null, region: null, query: '' });
 
-  const attend = attendanceCard(() => drawHead());
+  const attend = state.profile ? attendanceCard(() => drawHead()) : null;
   const feed = h('div', { class: 'feed' });
   const moreWrap = h('div');
   let items = [];
@@ -32,7 +32,7 @@ export async function render({ query } = {}) {
   let gen = 0;
 
   const regionBtn = h('button', { class: 'region-btn', onclick: async () => {
-    const r = await pickRegion({ value: f.region || state.profile.region_code, minLevel: 1, title: '지역 선택', allowAll: true });
+    const r = await pickRegion({ value: f.region || state.profile?.region_code, minLevel: 1, title: '지역 선택', allowAll: true });
     if (r === undefined) return;
     f.region = r;
     reload();
@@ -47,10 +47,12 @@ export async function render({ query } = {}) {
   search.addEventListener('input', debounce(() => { f.query = search.value.trim(); reload(); }, 450));
 
   function drawHead() {
-    fill(regionBtn, icon('pin', 16), (f.region === '' ? '전국 전체' : regionLabel(f.region || state.profile.region_code)), icon('chevronDown', 16));
+    fill(regionBtn, icon('pin', 16), (f.region === '' ? '전국 전체' : (f.region || state.profile?.region_code ? regionLabel(f.region || state.profile.region_code) : '전국 전체')), icon('chevronDown', 16));
     fill(head,
       h('span', { class: 'brand' }, svgEl(`<span class="app-logo" style="width:34px;height:34px;border-radius:10px">${megaphoneSvg(22)}</span>`), '모두의 광고'),
-      h('button', { class: 'point-pill', 'aria-label': '내 포인트', onclick: () => go('/rewards') }, h('span', { class: 'coin' }, 'P'), fmtNum(state.profile.points)));
+      state.profile
+        ? h('button', { class: 'point-pill', 'aria-label': '내 포인트', onclick: () => go('/rewards') }, h('span', { class: 'coin' }, 'P'), state.profile.is_admin ? '무제한' : fmtNum(state.profile.points))
+        : h('button', { class: 'btn primary small', onclick: () => go('/login') }, '로그인'));
     fill(tabsEl, ...ALL_TABS.map((t) => h('button', { role: 'tab', class: f.tab === t.id ? 'on' : '', onclick: () => { f.tab = t.id; drawHead(); reload(); } }, t.label)));
     const cats = [{ id: null, name: '전체보기' }, ...state.categories];
     fill(tilesEl, ...cats.map((c, i) => h('button', { class: `cat-tile ${(f.category || null) === c.id ? 'sel' : ''}`, onclick: () => pickCat(f.category === c.id ? null : c.id) },
@@ -123,7 +125,7 @@ export async function render({ query } = {}) {
         h('small', null, '원하는 내용을 자유롭게!\n지금 바로 광고해보세요!'),
         h('button', { class: 'btn primary', onclick: () => go('/compose') }, '무료로 광고하기 ›')),
       h('div', { class: 'hb-art' }, svgEl(heroArt()))),
-    h('div', { style: { padding: '0 16px' } }, attend.el),
+    attend ? h('div', { style: { padding: '0 16px' } }, attend.el) : '',
     tilesEl,
     h('div', { class: 'sec-head' }, h('h3', null, '새로 올라온 광고 ', h('span', { 'aria-hidden': 'true' }, '🔥')), regionBtn),
     h('div', { class: 'tabs-wrap' }, tabsEl),

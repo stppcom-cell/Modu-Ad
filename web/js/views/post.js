@@ -3,16 +3,15 @@ import { h, add, fill, icon, toast, timeAgo, fmtNum, openSheet, confirmDialog, c
 import { state } from '../state.js';
 import * as api from '../services/api.js';
 import { refreshPoints } from '../services/auth.js';
-import { photoImg, removePostImages } from '../services/storage.js';
+import { photoImg, thumbUrl, removePostImages } from '../services/storage.js';
 import { subbar } from '../components/tabbar.js';
 import { avatarBadge } from '../components/avatarView.js';
 import { avBg, badgeText } from '../components/postCard.js';
-import { splitPost } from '../lib/content.js';
-import { showMiniMap, ATTRIBUTION } from '../components/mapPicker.js';
+import { splitPost, joinPost, TITLE_MAX, BODY_MAX } from '../lib/content.js';
 import { mapLinks } from '../lib/maplinks.js';
 import { friendlyError } from '../lib/errors.js';
 import { loadRegions } from '../lib/regions.js';
-import { back } from '../router.js';
+import { back, go } from '../router.js';
 import { shareLink } from '../lib/share.js';
 
 const REPORT_REASONS = [['spam', '스팸/광고 도배'], ['fraud', '사기/허위 정보'], ['illegal', '불법/위험한 내용'], ['abuse', '욕설/비방/혐오'], ['other', '기타']];
@@ -21,7 +20,6 @@ export async function render({ params }) {
   await loadRegions();
   const root = h('main', { class: 'page no-nav detail' });
   add(root, subbar('글 보기'), h('div', { class: 'pad' }, h('div', { class: 'skeleton', style: { height: '260px' } })));
-  let map;
   const cleanups = [];
 
   (async () => {
@@ -30,12 +28,14 @@ export async function render({ params }) {
     if (!post) { fill(root, subbar('글 보기'), h('div', { class: 'empty-state' }, '삭제되었거나 볼 수 없는 글이에요.')); return; }
 
     // 열람 보상 (서버가 중복/한도 검사)
-    api.viewPost(post.id).then(async (got) => {
+    const needLogin = () => { if (state.session) return false; toast('로그인이 필요해요'); go('/login'); return true; };
+    if (state.session) api.viewPost(post.id).then(async (got) => {
       if (got > 0) { toast(`열람 보상 +${got}P 🎉`); await refreshPoints(); }
     }).catch(() => {});
 
     const likeBtn = h('button', { class: post.liked ? 'liked' : '', 'aria-label': '좋아요' }, icon('heart', 20), h('span', null, fmtNum(post.like_count)));
     likeBtn.addEventListener('click', async () => {
+      if (needLogin()) return;
       try {
         const on = await api.toggleLike(post.id);
         post.like_count += on ? 1 : -1; post.liked = on;
@@ -65,6 +65,7 @@ export async function render({ params }) {
       } catch (e) { toast(friendlyError(e)); }
     }
     sendBtn.addEventListener('click', async () => {
+      if (needLogin()) return;
       const text = input.value.trim();
       if (!text) return;
       sendBtn.disabled = true;
@@ -72,7 +73,7 @@ export async function render({ params }) {
     });
 
     // 더보기 메뉴 (내 글: 수정/삭제, 남의 글: 신고/차단)
-    const menuBtn = h('button', { class: 'icon-btn hero-btn r', 'aria-label': '더보기', onclick: () => openMenu() }, '⋯');
+    const menuBtn = h('button', { class: 'icon-btn hero-btn r', 'aria-label': '더보기', onclick: () => { if (!needLogin()) openMenu(); } }, '⋯');
     function openMenu() {
       const body = h('div', { class: 'sheet-body col', style: { gap: '8px' } });
       const ctl = openSheet(body, { title: '메뉴' });
@@ -94,16 +95,46 @@ export async function render({ params }) {
           } }, '이 사용자 차단'));
       }
     }
+    // 글 수정: 제목/내용 · 위치(지명·주소) · 사진 순서. 바뀐 것만 서버로 보내요.
     function editContent() {
-      const ta = h('textarea', { class: 'textarea', maxlength: 2000 });
-      ta.value = post.content;
+      const { title: t0, body: b0 } = splitPost(post.content);
+      const titleIn = h('input', { class: 'input', maxlength: TITLE_MAX, 'aria-label': '제목' });
+      const ta = h('textarea', { class: 'textarea', maxlength: BODY_MAX, 'aria-label': '상세 내용' });
+      const placeIn = h('input', { class: 'input', maxlength: 80, placeholder: '예: 부산 해운대구 우동 123', 'aria-label': '위치' });
+      titleIn.value = t0; ta.value = b0; placeIn.value = post.place_name || '';
+      let order = [...(post.image_paths || [])];
+      const photosBox = h('div', { class: 'thumbs reorder' });
+      const drawOrder = () => fill(photosBox, ...order.map((pth, i) => h('div', { class: `thumb ${i === 0 ? 'first' : ''}` },
+        h('img', { src: thumbUrl(pth), alt: `사진 ${i + 1}` }),
+        h('div', { class: 'mv' },
+          h('button', { type: 'button', 'aria-label': '앞으로', disabled: i === 0, onclick: () => { [order[i - 1], order[i]] = [order[i], order[i - 1]]; drawOrder(); } }, '◀'),
+          h('button', { type: 'button', 'aria-label': '뒤로', disabled: i === order.length - 1, onclick: () => { [order[i + 1], order[i]] = [order[i], order[i + 1]]; drawOrder(); } }, '▶')))));
+      drawOrder();
       const save = h('button', { class: 'btn primary block', onclick: async () => {
-        const v = ta.value.trim();
-        if (!v) return toast('내용을 입력해 주세요');
+        const title = titleIn.value.trim();
+        if (!title) return toast('제목을 입력해 주세요');
+        const content = joinPost(title, ta.value);
+        const place = placeIn.value.trim() || null;
         save.disabled = true;
-        try { await api.updatePostContent(post.id, v); post.content = v; drawContent(); ctl.close(); toast('수정했어요'); } catch (e) { toast(friendlyError(e)); save.disabled = false; }
+        try {
+          if (content !== post.content || place !== (post.place_name || null)) {
+            await api.updatePost(post.id, { content, place_name: place });
+            post.content = content; post.place_name = place;
+          }
+          if (order.join('|') !== (post.image_paths || []).join('|')) {
+            await api.reorderImages(post.id, order);
+            post.image_paths = order;
+            fill(strip, ...order.map((pp, i) => photoImg(pp, { eager: i === 0, alt: `첨부 사진 ${i + 1}` })));
+          }
+          drawContent(); drawPlace(); ctl.close(); toast('수정했어요');
+        } catch (e) { toast(friendlyError(e)); save.disabled = false; }
       } }, '저장');
-      const ctl = openSheet(h('div', { class: 'sheet-body' }, ta, h('div', { style: { height: '10px' } }), save), { title: '내용 수정' });
+      const ctl = openSheet(h('div', { class: 'sheet-body' },
+        h('div', { class: 'block-title' }, '제목'), titleIn,
+        h('div', { class: 'block-title' }, '상세 내용'), ta,
+        h('div', { class: 'block-title' }, '위치 (지명·주소)'), placeIn,
+        order.length > 1 ? h('div', null, h('div', { class: 'block-title' }, '사진 순서 (◀ ▶ 로 옮기기, 맨 앞이 대표 사진)'), photosBox) : '',
+        h('div', { style: { height: '10px' } }), save), { title: '글 수정' });
     }
     function reportFlow() {
       const body = h('div', { class: 'sheet-body col', style: { gap: '8px' } });
@@ -120,7 +151,7 @@ export async function render({ params }) {
       const { title, body } = splitPost(post.content);
       titleEl.textContent = title;
       contentEl.textContent = body;
-      bodyWrap?.classList.toggle('hidden', !body);
+      bodyWrap?.classList.toggle('hidden', !body && !post.is_mine);
     }
     drawContent();
     const imgs = post.image_paths || [];
@@ -134,13 +165,19 @@ export async function render({ params }) {
       [...strip.children].forEach((c) => io.observe(c));
       cleanups.push(() => io.disconnect());
     }
-    const mapEl = post.lat != null ? h('div', null,
-      h('div', { class: 'd-h', style: { marginTop: '20px' } }, '위치'),
-      h('div', { class: 'd-place' }, icon('pin', 18), post.place_name || '지도에서 선택한 위치'),
-      h('div', { class: 'mini-map' }),
-      mapLinks(post.lat, post.lng, post.place_name || '').el,
-      h('p', { class: 'attribution' }, `지도 ${ATTRIBUTION}`)) : '';
-    bodyWrap = h('div', null, h('div', { class: 'd-h' }, '상세 설명'), contentEl);
+    const placeEl = h('div', { class: 'place-box' });
+    function drawPlace() {
+      if (!post.place_name) { placeEl.classList.add('hidden'); return; }
+      placeEl.classList.remove('hidden');
+      fill(placeEl, h('div', { class: 'd-h', style: { marginTop: '20px' } }, '위치'),
+        h('div', { class: 'd-place' }, icon('pin', 18), post.place_name), mapLinks(post.place_name));
+    }
+    drawPlace();
+    // 수정 아이콘: 사진 아래 "상세 설명" 제목 옆 (내 글일 때만)
+    bodyWrap = h('div', null,
+      h('div', { class: 'd-h row between' }, h('span', null, '상세 설명'),
+        post.is_mine ? h('button', { class: 'edit-fab', 'aria-label': '글 수정', onclick: editContent }, icon('edit', 16), '수정') : ''),
+      contentEl);
     drawContent();
 
     const detailHead = imgs.length
@@ -161,17 +198,13 @@ export async function render({ params }) {
         h('div', { class: 'post-actions' }, likeBtn, h('button', null, icon('comment', 20), h('span', null, fmtNum(post.comment_count))),
           h('button', { 'aria-label': '공유', onclick: () => { const tt = splitPost(post.content).title; return shareLink({ title: tt || '모두의 광고', text: `[모두의 광고] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin + location.pathname}#/post/${post.id}` }); } }, icon('share', 20), h('span', null, '공유'))),
         bodyWrap,
-        mapEl,
+        placeEl,
         h('div', { class: 'd-h', style: { marginTop: '22px' } }, '댓글'),
         commentsBox,
         h('div', { class: 'comment-form' }, input, sendBtn)));
 
-    if (post.lat != null) {
-      const box = root.querySelector('.mini-map');
-      showMiniMap(box, post.lat, post.lng).then((m) => { map = m; }).catch(() => { box.textContent = '지도를 불러오지 못했어요.'; });
-    }
     loadComments();
   })();
 
-  return { el: root, cleanup: () => { cleanups.forEach((f) => f()); try { map?.remove(); } catch { /* 이미 정리됨 */ } } };
+  return { el: root, cleanup: () => { cleanups.forEach((f) => f()); } };
 }

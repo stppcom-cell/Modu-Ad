@@ -317,3 +317,22 @@
   .hb-art svg { width: 230px; }
   .feed { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* 글 상세: 위치 글자 + 지도 팝업 버튼, 수정 아이콘 */
+.d-place { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-top: 6px; word-break: break-all; }
+.place-box.hidden { display: none; }
+.map-link { cursor: pointer; font: inherit; color: inherit; }
+.d-h.row.between { display: flex; align-items: center; justify-content: space-between; }
+.edit-fab { display: inline-flex; align-items: center; gap: 4px; border: 1.5px solid var(--line); background: #fff; color: var(--primary-dark); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 800; cursor: pointer; }
+.thumbs.reorder { flex-wrap: wrap; overflow: visible; }
+.thumb .mv { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; padding: 2px; background: #0007; }
+.thumbs.reorder .thumb .mv button { position: static; width: 26px; height: 22px; border-radius: 6px; background: #fff3; font-size: 11px; }
+.thumbs.reorder .thumb .mv button:disabled { opacity: .3; }
+.thumbs.reorder .thumb.first::after { top: 4px; bottom: auto; }
+.thumbs.reorder .thumb { width: 92px; height: 92px; }
+/* 관리자 회원관리 */
+.adm-tabs { display: flex; gap: 8px; margin: 12px 0; }
+.adm-tabs button { flex: 1; padding: 10px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font-weight: 800; }
+.adm-tabs button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.adm-user { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.adm-user .grow { flex: 1; min-width: 160px; }

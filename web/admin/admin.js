@@ -26,6 +26,40 @@ async function load() {
   try { stats = await api.adminStats(); } catch { return lock('이 계정은 관리자 권한이 없어요.'); }   // 서버가 거부하면 아무것도 보여주지 않음
 
   const list = h('div');
+  const reportsPane = h('div', null, h('h3', { style: { margin: '4px 0 8px' } }, '신고 목록'), list);
+  const usersPane = h('div', { class: 'hidden' });
+  const userList = h('div');
+  const q = h('input', { class: 'input', placeholder: '닉네임 또는 이메일로 검색', maxlength: 40, 'aria-label': '회원 검색' });
+  const tabBtn = (label, on, fn) => h('button', { class: on ? 'on' : '', onclick: fn }, label);
+  const tabsEl = h('div', { class: 'adm-tabs' });
+  function showTab(t) {
+    reportsPane.classList.toggle('hidden', t !== 'reports');
+    usersPane.classList.toggle('hidden', t !== 'users');
+    tabsEl.replaceChildren(tabBtn('신고', t === 'reports', () => showTab('reports')), tabBtn('회원관리', t === 'users', () => showTab('users')));
+  }
+  showTab('reports');
+  const num = (v) => Number(v).toLocaleString('ko-KR');
+  async function drawUsers() {
+    try {
+      const rows = await api.adminUsers(q.value.trim());
+      userList.replaceChildren(...(rows.length ? rows.map((u) => {
+        const amt = h('input', { class: 'input', type: 'number', inputmode: 'numeric', placeholder: '포인트 (빼려면 -100)', style: { width: '170px' }, 'aria-label': '지급 포인트' });
+        const pts = h('b', null, `${num(u.points)}P`);
+        return h('div', { class: 'card pad', style: { marginBottom: '8px' } },
+          h('div', { class: 'adm-user' },
+            h('div', { class: 'grow' }, h('b', null, u.nickname || '(닉네임 없음)'), u.is_admin ? ' 👑' : '', h('div', { class: 'muted small' }, u.email || ''), h('div', { class: 'muted small' }, '보유 ', pts)),
+            amt,
+            h('button', { class: 'btn small primary', onclick: async () => {
+              const v = parseInt(amt.value, 10);
+              if (!v) return toast('포인트를 입력해 주세요');
+              if (!(await confirmDialog(`${u.nickname || '이 회원'}님에게 ${num(v)}P를 ${v > 0 ? '지급' : '회수'}할까요?`))) return;
+              try { const now = await api.adminGrant(u.id, v); pts.textContent = `${num(now)}P`; amt.value = ''; toast('완료'); } catch { toast('실패했어요 (한도 ±1,000,000, 잔액 부족 확인)'); }
+            } }, '지급')));
+      }) : [h('p', { class: 'muted' }, '회원이 없어요.')]));
+    } catch { userList.replaceChildren(h('p', { class: 'muted' }, '불러오지 못했어요.')); }
+  }
+  q.addEventListener('input', (() => { let t; return () => { clearTimeout(t); t = setTimeout(drawUsers, 400); }; })());
+  usersPane.append(h('h3', { style: { margin: '4px 0 8px' } }, '회원 포인트 지급'), q, h('div', { style: { height: '10px' } }), userList);
   const draw = async () => {
     const rows = await api.adminReports();
     list.replaceChildren(...(rows.length ? rows.map((r) => h('div', { class: 'card pad', style: { marginBottom: '10px', opacity: r.handled ? 0.6 : 1 } },
@@ -49,7 +83,8 @@ async function load() {
     h('div', { class: 'row gap', style: { margin: '12px 0', flexWrap: 'wrap' } },
       ...[['회원', stats.users], ['공개 글', stats.posts], ['숨김 글', stats.hidden_posts], ['미처리 신고', stats.open_reports]]
         .map(([k, v]) => h('div', { class: 'card pad', style: { flex: '1', minWidth: '110px', textAlign: 'center' } }, h('div', { class: 'muted small' }, k), h('b', { style: { fontSize: '22px' } }, v)))),
-    h('h3', { style: { margin: '16px 0 8px' } }, '신고 목록'), list));
+    tabsEl, reportsPane, usersPane));
   draw();
+  drawUsers();
 }
 load().catch(() => lock('불러오지 못했어요.'));
