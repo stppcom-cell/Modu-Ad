@@ -51,7 +51,7 @@ function errorScreen(e) {
 
 async function guard(path) {
   // 로그인 안 해도 홈(둘러보기)과 글 보기는 열려 있어요. 글쓰기·포인트·마이 등은 로그인 필요
-  if (!state.session) return (path === '/login' || path === '/home' || path.startsWith('/post/')) ? null : '/login';
+  if (!state.session) return path === '/' ? '/home' : (path === '/login' || path === '/home' || path.startsWith('/post/')) ? null : '/login';
   if (!state.profile?.onboarded) return path === '/onboarding' ? null : '/onboarding';
   if (path === '/login' || path === '/onboarding') return '/home';
   return null;
