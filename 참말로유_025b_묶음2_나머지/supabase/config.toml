@@ -1,0 +1,5 @@
+# Supabase CLI 설정 (CLI를 쓸 때만 필요해요. 대시보드만 쓰면 무시해도 돼요)
+project_id = "modu-ad"
+
+[functions.delete-account]
+verify_jwt = true

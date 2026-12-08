@@ -1,0 +1,31 @@
+{
+  "name": "modu-ad",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "참말로유 - 웹 + 안드로이드",
+  "scripts": {
+    "config": "node scripts/build-config.mjs",
+    "dev": "node scripts/dev-server.mjs",
+    "build": "node scripts/build.mjs",
+    "snapshot": "node scripts/snapshot.mjs",
+    "versions": "node scripts/versions.mjs",
+    "rollback": "node scripts/rollback.mjs",
+    "regions": "node tools/generate-regions.mjs",
+    "android:prepare": "node scripts/android-patch.mjs",
+    "android:sync": "npm run config && npm run build && npx cap sync android && node scripts/android-patch.mjs",
+    "android:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/app": "^6.0.1",
+    "@capacitor/browser": "^6.0.2",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/share": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "@supabase/supabase-js": "^2.45.4",
+    "esbuild": "^0.21.5"
+  }
+}
