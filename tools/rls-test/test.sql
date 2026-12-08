@@ -284,6 +284,21 @@ begin
     insert into results values ('관리자는 남의 글을 지울 수 있다', k = 1);
   end;
 
+  -- ===== 016: 카테고리 6개 / 인기 검색어 / 홈 섹션 =====
+  declare hs jsonb; begin
+    insert into results values ('카테고리는 6개(동네가게·할인이벤트·모임·행사·서비스·취미·재능·기타)', (select count(*) from categories) = 6 and exists (select 1 from categories where id='hobby') and not exists (select 1 from categories where id='town'));
+    perform set_config('request.jwt.claim.sub', '', true); set local role anon;
+    perform log_search('붕어빵'); perform log_search('붕어빵'); perform log_search('<script>'); perform log_search('가');
+    hs := get_home_sections(); reset role;
+    insert into results values ('인기 검색어: 정상 검색어만 저장(특수문자·1글자 무시)', (select count(*) from search_terms) = 1 and hs->'searches' = '["붕어빵"]'::jsonb);
+    insert into results values ('홈 섹션: 비회원도 불러오기 가능(새 글·핫한 글·TOP5)', jsonb_array_length(hs->'fresh') > 0 and jsonb_array_length(hs->'top_views') > 0 and hs->'nearby' = 'null'::jsonb);
+    begin set local role anon; perform count(*) from search_terms; reset role; insert into results values ('검색어 표는 직접 열람 불가', false);
+    exception when others then reset role; insert into results values ('검색어 표는 직접 열람 불가', true); end;
+    perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
+    hs := get_home_sections(); reset role;
+    insert into results values ('홈 섹션: 로그인하면 내 주변(지역) 정보 포함', hs->'nearby' ? 'count');
+  end;
+
   -- 신고 3건 → 자동 숨김
   insert into auth.users(id) select gen_random_uuid() from generate_series(1,3);
   insert into reports(reporter_id, post_id, reason) select id, pid, 'spam' from profiles where id not in (A,B);

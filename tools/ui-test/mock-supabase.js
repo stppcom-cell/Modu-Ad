@@ -11,17 +11,19 @@
     region_rank: 0, liked: false, is_mine: i % 2 === 1, status: 'active',
   });
   const posts = [
-    mk(1, '감성 카페 디저트 할인 이벤트!', '지금 바로 방문하시면 특별한 디저트를 만나보실 수 있어요!', 'food', 1, 3, 3),
-    mk(2, '함께하는 PT 회원 모집합니다!', '1:1 맞춤 PT, 첫 달 무료 체험', 'health', 1, 1, 0),
-    mk(3, '원룸 단기 임대합니다', '역세권 신축, 즉시 입주 가능', 'realty', 1, 2, 1),
-    mk(4, '동네 빵집 신메뉴 출시', '갓 구운 소금빵이 나왔어요', 'food', 1, 0, 0),
+    mk(1, '감성 카페 디저트 할인 이벤트!', '지금 바로 방문하시면 특별한 디저트를 만나보실 수 있어요!', 'event', 1, 3, 3),
+    mk(2, '함께하는 PT 회원 모집합니다!', '1:1 맞춤 PT, 첫 달 무료 체험', 'meet', 1, 1, 0),
+    mk(3, '원룸 단기 임대합니다', '역세권 신축, 즉시 입주 가능', 'service', 1, 2, 1),
+    mk(4, '동네 빵집 신메뉴 출시', '갓 구운 소금빵이 나왔어요', 'biz', 1, 0, 0),
   ];
-  const profile = { id: uid, name: '홍길동', nickname: '참말로유러', member_type: 'personal', region_code: 'KR-11-680', interests: ['food'], avatar: av, points: 1240, onboarded: true, login_streak: 3, last_login_date: '2000-01-01', referral_code: 'abc123', created_at: new Date().toISOString() };
-  const cats = [['food', '맛집'], ['town', '우리동네'], ['event', '이벤트'], ['flea', '벼룩시장'], ['job', '구인구직'], ['realty', '부동산'], ['health', '운동/건강'], ['etc', '기타']].map(([id, name], i) => ({ id, name, color: '#1f5eff', sort: i }));
+  const profile = { id: uid, name: '홍길동', nickname: '참말로유러', member_type: 'personal', region_code: 'KR-11-680', interests: ['biz'], avatar: av, points: 1240, onboarded: true, login_streak: 3, last_login_date: '2000-01-01', referral_code: 'abc123', created_at: new Date().toISOString() };
+  const cats = [['biz', '동네가게'], ['event', '할인이벤트'], ['meet', '모임·행사'], ['service', '서비스'], ['hobby', '취미·재능'], ['etc', '기타']].map(([id, name], i) => ({ id, name, color: '#1f5eff', sort: i }));
   const handlers = {
     get_my_profile: () => [profile], get_feed: () => posts, get_post: (a) => [posts.find((p) => p.id === a.p_id) || posts[0]],
     get_comments: () => [], get_post_quota: () => ({ cost: 100, points: 1240, can_post: true }), claim_login_bonus: () => ({ claimed: false }),
     view_post: () => 0,
+    get_home_sections: () => { const it = (p) => ({ ...p, sort_at: p.created_at, image_paths: p.image_paths.slice(0, 1) }); const l = posts.map(it); return { fresh: l.concat(l), hot: l, discover: l[0], top_views: l, top_event: [l[0]], searches: ['붕어빵', '네일', '학원'], nearby: { code: 'KR-11-680', name: '강남구', count: 4 } }; },
+    log_search: () => null,
   };
   const tables = { categories: cats, app_settings: [{ key: 'post_cost', value: 100 }, { key: 'view_reward_unit', value: 10 }, { key: 'avatar_change_cost', value: 150 }], profiles: [profile], posts, point_ledger: [] };
   const q = (rows) => { const o = { select: () => o, order: () => o, eq: () => o, limit: () => o, in: () => o, then: (res) => res({ data: rows, error: null }) }; return o; };
