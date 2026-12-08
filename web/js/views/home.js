@@ -90,10 +90,14 @@ export async function render({ query } = {}) {
   }
 
   // 광고 5개 뒤에 배너+출석체크 넣기 (5개가 안 되면 맨 끝)
+  // 웹(넓은 화면): 맨 위(상단바 바로 아래)에 배너 → 출석체크. 폰: 광고 5개 뒤.
+  const wide = window.matchMedia('(min-width: 768px)');
   function placeMid() {
+    if (wide.matches) { el.querySelector('.topbar')?.after(mid); return; }
     const cards = [...feed.children].filter((c) => c.classList.contains('post-card'));
     if (cards.length >= 5) cards[4].after(mid); else feed.append(mid);
   }
+  wide.addEventListener?.('change', placeMid);
 
   function drawMore() {
     clear(moreWrap);
@@ -143,5 +147,5 @@ export async function render({ query } = {}) {
       ...[['🎁', '누구나 무료로', '광고 가능!'], ['⚡', '간편한 등록으로', '빠르게 홍보!'], ['🏪', '다양한 카테고리로', '원하는 광고를!'], ['🤝', '모두가 함께하는', '광고 플랫폼!']]
         .map(([e, a, b]) => h('div', null, h('i', null, e), h('span', null, a, h('br'), b)))),
     tabbar('home', sideEl));
-  return { el, cleanup: () => { window.removeEventListener('scroll', onScroll); offFocus(); } };
+  return { el, cleanup: () => { wide.removeEventListener?.('change', placeMid); window.removeEventListener('scroll', onScroll); offFocus(); } };
 }

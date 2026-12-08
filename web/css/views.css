@@ -431,3 +431,4 @@ b, strong, h1, h2, h3, h4 { font-weight: 400; }
 .comments-card { margin-bottom: 6px; }
 .comments-card .d-h { font-size: 18px; margin: 0 0 10px; }
 .comments-card .textarea { min-height: 84px; }
+@media (min-width: 768px) { .mid-block { margin: 0; } .mid-block .hero-banner { margin: 14px 20px 0; border-radius: 24px; } .mid-attend { padding: 12px 20px 0; } }
