@@ -1,8 +1,0 @@
-{
-  "appId": "kr.app.modugwanggo",
-  "appName": "참말로유",
-  "webDir": "dist",
-  "backgroundColor": "#f4f7fd",
-  "android": { "allowMixedContent": false },
-  "server": { "androidScheme": "https" }
-}
