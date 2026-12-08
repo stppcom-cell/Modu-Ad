@@ -19,7 +19,7 @@ const REASON = {
 export async function render() {
   const s = state.settings;
   const root = h('main', { class: 'page' });
-  const pointsEl = h('div', { class: 'num' }, h('span', { class: 'coin' }, 'P'), fmtNum(state.profile.points));
+  const pointsEl = h('div', { class: 'num' }, h('span', { class: 'coin' }, 'P'), state.profile.is_admin ? '무제한' : fmtNum(state.profile.points));
   const tasks = h('div');
   const attend = attendanceCard(() => drawAll());
   const ledger = h('div', null, h('div', { class: 'skeleton', style: { height: '80px' } }));
@@ -46,7 +46,7 @@ export async function render() {
   }
 
   function drawAll() {
-    fill(pointsEl, h('span', { class: 'coin' }, 'P'), fmtNum(state.profile.points));
+    fill(pointsEl, h('span', { class: 'coin' }, 'P'), state.profile.is_admin ? '무제한' : fmtNum(state.profile.points));
     attend.redraw();
     drawTasks();
   }

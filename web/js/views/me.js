@@ -20,7 +20,7 @@ export async function render() {
   const myPosts = h('div');
   const postCount = h('b', null, '–');
   const tabBody = h('div');
-  let tab = 'posts';
+  let tab = 'settings';   // 마이를 누르면 설정이 먼저, 오른쪽이 내 광고
 
   function editProfile() {
     const d = { nickname: p.nickname, memberType: p.member_type, region: p.region_code, interests: [...(p.interests || [])] };
@@ -77,8 +77,8 @@ export async function render() {
   const tabsEl = h('div', { class: 'me-tabs' });
   function drawTab() {
     fill(tabsEl,
-      h('button', { class: tab === 'posts' ? 'on' : '', onclick: () => { tab = 'posts'; drawTab(); } }, '내 광고'),
-      h('button', { class: tab === 'settings' ? 'on' : '', onclick: () => { tab = 'settings'; drawTab(); } }, '설정'));
+      h('button', { class: tab === 'settings' ? 'on' : '', onclick: () => { tab = 'settings'; drawTab(); } }, '설정'),
+      h('button', { class: tab === 'posts' ? 'on' : '', onclick: () => { tab = 'posts'; drawTab(); } }, '내 광고'));
     fill(tabBody, tab === 'posts' ? myPosts : settingsMenu);
   }
 
@@ -90,7 +90,7 @@ export async function render() {
       h('p', { class: 'muted small' }, `${tabLabel(p.member_type)} · ${regionFull(p.region_code)}`),
       h('div', { class: 'me-stats' },
         h('div', null, postCount, h('span', null, '내 광고')),
-        h('div', null, h('b', null, `${fmtNum(p.points)}P`), h('span', null, '보유 포인트')),
+        h('div', null, h('b', null, p.is_admin ? '무제한' : `${fmtNum(p.points)}P`), h('span', null, '보유 포인트')),
         h('div', null, h('b', null, `${currentStreak(p)}일`), h('span', null, '연속 출석'))),
       h('div', { class: 'me-note' }, luckyText())),
     tabsEl, tabBody,

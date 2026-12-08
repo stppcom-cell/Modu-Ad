@@ -16,6 +16,11 @@ import { shareLink } from '../lib/share.js';
 
 const REPORT_REASONS = [['spam', '스팸/광고 도배'], ['fraud', '사기/허위 정보'], ['illegal', '불법/위험한 내용'], ['abuse', '욕설/비방/혐오'], ['other', '기타']];
 
+const p2 = (n) => String(n).padStart(2, '0');
+const kst = (iso) => new Date(new Date(iso).getTime() + 9 * 3600e3);
+const fmtDate = (iso) => { const d = kst(iso); return `${d.getUTCFullYear()}.${p2(d.getUTCMonth() + 1)}.${p2(d.getUTCDate())}`; };
+const fmtDateTime = (iso) => { const d = kst(iso); return `${fmtDate(iso)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
+
 export async function render({ params }) {
   await loadRegions();
   const root = h('main', { class: 'page no-nav detail' });
@@ -29,7 +34,10 @@ export async function render({ params }) {
 
     // 열람 보상 (서버가 중복/한도 검사)
     const needLogin = () => { if (state.session) return false; toast('로그인이 필요해요'); go('/login'); return true; };
-    if (state.session) api.viewPost(post.id).then(async (got) => {
+    // 조회수는 글을 열 때마다 +1 (비회원 포함). 화면의 숫자도 바로 반영
+    const viewEl = h('span', { class: 'stat-mini' }, icon('eye', 17), `조회 ${fmtNum(post.view_count)}`);
+    api.viewPost(post.id).then(async (got) => {
+      post.view_count += 1; viewEl.lastChild.textContent = `조회 ${fmtNum(post.view_count)}`;
       if (got > 0) { toast(`열람 보상 +${got}P 🎉`); await refreshPoints(); }
     }).catch(() => {});
 
@@ -159,14 +167,41 @@ export async function render({ params }) {
     const imgs = post.image_paths || [];
     // 사진은 둥근 모서리로 깔끔하게, 가로 폭에 맞춰 세로로 이어서 보여줘요
     const strip = imgs.length ? h('div', { class: 'detail-photos rounded' }, imgs.map((p, i) => photoImg(p, { eager: i === 0, alt: `첨부 사진 ${i + 1}` }))) : null;
+    // 사진을 누르면 크게, 한 번 더 누르면 닫힘
+    function openLightbox(src) {
+      const box = h('div', { class: 'lightbox', role: 'dialog', 'aria-label': '사진 크게 보기' }, h('img', { src, alt: '' }), h('span', { class: 'lb-hint' }, '한 번 더 누르면 닫혀요'));
+      const close = () => { box.remove(); document.removeEventListener('keydown', onKey); document.body.classList.remove('no-scroll'); };
+      const onKey = (e) => { if (e.key === 'Escape') close(); };
+      box.addEventListener('click', close);
+      document.addEventListener('keydown', onKey);
+      document.body.classList.add('no-scroll');
+      document.body.append(box);
+      cleanups.push(close);
+    }
+    if (strip) strip.addEventListener('click', (e) => { const im = e.target.closest('img'); if (im) openLightbox(im.currentSrc || im.src); });
+
+    // 글쓴이 프로필 (아바타를 누르면)
+    async function showProfile(uid) {
+      const body = h('div', { class: 'sheet-body prof-sheet' }, h('p', { class: 'muted' }, '불러오는 중…'));
+      openSheet(body, { title: '프로필' });
+      try {
+        const u = await api.getPublicProfile(uid);
+        if (!u) { fill(body, h('p', { class: 'muted' }, '정보를 찾지 못했어요.')); return; }
+        fill(body,
+          h('div', { class: 'prof-av' }, avatarBadge(u.avatar, 96, avBg(uid))),
+          h('div', { class: 'prof-name' }, u.nickname),
+          h('div', { class: 'prof-tags' }, h('span', { class: 'tag-badge tab' }, tabLabel(u.member_type)), u.region_name ? h('span', { class: 'tag-badge' }, u.region_name) : ''),
+          h('div', { class: 'prof-stats' }, h('div', null, h('b', null, fmtNum(u.post_count)), h('span', null, '광고')), h('div', null, h('b', null, fmtDate(u.created_at)), h('span', null, '가입일'))));
+      } catch (e) { fill(body, h('p', { class: 'muted' }, friendlyError(e))); }
+    }
+
     const placeEl = h('div', { class: 'place-box' });
     function drawPlace() {
       if (!post.place_name) { placeEl.classList.add('hidden'); return; }
       placeEl.classList.remove('hidden');
       fill(placeEl, h('div', { class: 'place-card' }, h('div', { class: 'pc-label' }, '위치'),
         h('button', { class: 'place-row', onclick: () => {
-          const body = h('div', { class: 'sheet-body' }, h('p', { class: 'd-place' }, icon('pin', 18), post.place_name), mapLinks(post.place_name));
-          openSheet(body, { title: '지도로 보기' });
+          openSheet(mapLinks(post.place_name), { title: '지도로 보기' });
         } }, h('span', { class: 'pn' }, '📍 ', post.place_name), h('span', { class: 'go' }, '지도 보기 ›'))));
     }
     drawPlace();
@@ -208,13 +243,14 @@ export async function render({ params }) {
         h('div', { class: 'tag-row' }, h('span', { class: 'tag-badge tab' }, tabLabel(post.tab)), post.category ? h('span', { class: 'tag-badge' }, categoryById(post.category)?.name || '') : ''),
         titleEl,
         h('div', { class: 'd-author' },
-          h('div', { class: 'grow' }, h('span', { class: 'meta' }, `${post.region_name || ''}  ${timeAgo(post.created_at)}`)),
-          avatarBadge(post.avatar, 34, avBg(post.author_id)), h('b', null, post.nickname)),
+          h('span', { class: 'meta' }, `${post.region_name || ''} · ${fmtDateTime(post.created_at)} (${timeAgo(post.created_at)})`),
+          h('button', { class: 'author-chip', 'aria-label': `${post.nickname} 프로필 보기`, onclick: () => showProfile(post.author_id) },
+            avatarBadge(post.avatar, 34, avBg(post.author_id)), h('b', null, post.nickname))),
         post.reward_level > 0 ? h('div', { class: 'reward-note' }, `🎁 열람 보상 +${post.reward_level * (state.settings.view_reward_unit || 10)}P`) : '',
         h('div', { class: 'post-actions' },
           h('span', { class: 'like-wrap' }, likeBtn),
           h('span', { class: 'stat-mini' }, icon('comment', 17), `댓글 ${fmtNum(post.comment_count)}`),
-          h('span', { class: 'stat-mini' }, icon('eye', 17), `조회 ${fmtNum(post.view_count)}`),
+          viewEl,
           h('button', { class: 'share-btn', 'aria-label': '공유', onclick: () => { const tt = splitPost(post.content).title; return shareLink({ title: tt || '참말로유', text: `[참말로유] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin}/#/post/${post.id}` }); } }, icon('share', 18), '공유')),
         bodyWrap,
         placeEl,

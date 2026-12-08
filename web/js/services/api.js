@@ -30,6 +30,7 @@ export async function getPost(id) {
   const rows = await rpc('get_post', { p_id: id });
   return rows?.[0] || null;
 }
+export const getPublicProfile = async (id) => (await rpc('get_public_profile', { p_user: id }))?.[0] || null;
 export const getComments = (postId) => rpc('get_comments', { p_post_id: postId });
 
 // ----- 글 -----
