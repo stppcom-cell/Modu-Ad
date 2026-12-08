@@ -117,3 +117,7 @@ export const adminSetStatus = (id, status) => rpc('admin_set_post_status', { p_p
 export const adminUsers = (q) => rpc('admin_list_users', { p_query: q || null, p_limit: 30 });
 export const adminGrant = (userId, delta, memo) => rpc('admin_grant_points', { p_user: userId, p_delta: delta, p_memo: memo || null });
 export const adminHandled = (id) => rpc('admin_mark_report_handled', { p_report_id: id });
+
+// ----- 홈 화면 섹션 (1번 호출로 전부) / 인기 검색어 기록 -----
+export const getHomeSections = () => rpc('get_home_sections');
+export const logSearch = (term) => rpc('log_search', { p_term: term });
