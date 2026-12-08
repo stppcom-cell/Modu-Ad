@@ -22,6 +22,7 @@ const MESSAGES = {
   daily_post_limit: '하루에 올릴 수 있는 글(10개)을 모두 사용했어요.',
   post_not_found: '삭제되었거나 볼 수 없는 글이에요.',
   forbidden: '권한이 없어요.',
+  bump_too_soon: '아직 끌어올릴 수 없어요. 마지막으로 올린 지 24시간이 지나야 해요.',
   invalid_image_order: '사진 순서를 바꾸지 못했어요. 다시 시도해 주세요.',
   invalid_amount: '포인트는 0이 아닌 숫자(최대 ±1,000,000)로 입력해 주세요.',
   user_not_found: '회원을 찾지 못했어요.',

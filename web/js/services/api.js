@@ -51,6 +51,7 @@ export async function updatePost(id, fields) {
   if (error) throw error;
 }
 export const reorderImages = (id, paths) => rpc('reorder_post_images', { p_post_id: id, p_paths: paths });
+export const bumpPost = (id) => rpc('bump_post', { p_post_id: id });
 export async function deletePost(id) {
   const { error } = await sb().from('posts').delete().eq('id', id);
   if (error) throw error;

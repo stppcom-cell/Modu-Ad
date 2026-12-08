@@ -400,3 +400,34 @@ b, strong, h1, h2, h3, h4 { font-weight: 400; }
   .brand .brand-name { font-size: 22px; }
 }
 @media (max-width: 767px) { .post-card .cover { height: clamp(78px, 21vw, 100px); } .post-card .info { padding: 6px 12px 8px; } }
+
+/* ===== 글 상세 (카드형): 둥근 사진 · 태그 · 작성자 · 추천/댓글/조회/공유 · 위치 · 수정/삭제/끌어올리기 · 댓글 ===== */
+.detail { background: var(--bg); padding-bottom: 30px; }
+.detail .detail-sheet { background: #fff; border-radius: 22px; margin: 10px 12px 0; padding: 14px; box-shadow: var(--shadow); }
+.detail .detail-sheet.nophoto { margin-top: 10px; border-radius: 22px; }
+.detail-photos.rounded { display: grid; gap: 10px; margin-bottom: 14px; }
+.detail-photos.rounded img { width: 100%; height: auto; min-height: 0; border-radius: 18px; background: #e3f3ec; box-shadow: 0 2px 10px rgba(16, 120, 90, .12); object-fit: cover; }
+.tag-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag-badge.tab { background: #e3f1ff; color: #1b5fb8; }
+.tag-row .tag-badge:not(.tab) { background: #fff1c9; color: #8a5a00; }
+.detail .d-title { font-size: 24px; margin: 10px 0 8px; }
+.d-author { padding-bottom: 12px; }
+.d-author b { font-size: 14px; color: #33564a; }
+.reward-note { background: #fff6d6; color: #7a5200; font-weight: 800; border-radius: 12px; padding: 8px 12px; margin: 10px 0 0; font-size: 14px; }
+.detail .post-actions { align-items: center; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding: 10px 0; }
+.detail .post-actions .like-wrap button { border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 16px; font-size: 15px; background: #fff; }
+.stat-mini { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 14px; }
+.detail .post-actions .share-btn { margin-left: auto; border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 16px; color: var(--primary-dark); background: #fff; }
+.place-card { background: #eefaf5; border-radius: 16px; padding: 12px; margin-top: 14px; }
+.pc-label { font-weight: 800; color: #4b6b60; font-size: 13px; margin-bottom: 8px; }
+.place-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #fff; border: 1.5px solid var(--primary); border-radius: 14px; padding: 12px 14px; text-align: left; }
+.place-row .pn { font-weight: 800; word-break: break-all; }
+.place-row .go { flex: none; color: var(--primary-dark); font-weight: 800; font-size: 14px; }
+.owner-box { margin-top: 14px; display: grid; gap: 10px; }
+.owner-box .row { gap: 8px; }
+.btn.outline-danger { background: #fff; color: #b3261e; border: 1.5px solid #f0c6c3; font-weight: 800; }
+.btn.bump { background: linear-gradient(90deg, #ff9f1c, #ff7a00); color: #fff; font-size: 16px; padding: 14px; box-shadow: 0 6px 16px rgba(255, 122, 0, .28); }
+.btn.bump:disabled { background: #e6ebe8; color: #7b8b84; box-shadow: none; }
+.comments-card { margin-bottom: 6px; }
+.comments-card .d-h { font-size: 18px; margin: 0 0 10px; }
+.comments-card .textarea { min-height: 84px; }

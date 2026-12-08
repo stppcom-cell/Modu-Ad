@@ -1,6 +1,6 @@
 // 글 상세: 사진(큰 것), 지도, 좋아요, 댓글, 신고/차단, 내 글 수정·삭제, 열람 보상
 import { h, add, fill, icon, toast, timeAgo, fmtNum, openSheet, confirmDialog, clear } from '../lib/dom.js';
-import { state } from '../state.js';
+import { state, categoryById, tabLabel } from '../state.js';
 import * as api from '../services/api.js';
 import { refreshPoints } from '../services/auth.js';
 import { photoImg, thumbUrl, removePostImages } from '../services/storage.js';
@@ -45,8 +45,10 @@ export async function render({ params }) {
     });
 
     const commentsBox = h('div');
-    const input = h('input', { class: 'input', placeholder: '댓글을 입력하세요', maxlength: 500 });
-    const sendBtn = h('button', { class: 'btn blue small' }, '등록');
+    const input = h('textarea', { class: 'textarea', placeholder: '댓글을 남겨 보세요. (최대 500자)', maxlength: 500, rows: 3, 'aria-label': '댓글' });
+    const cmtCount = h('span', { class: 'hint' }, '0/500');
+    input.addEventListener('input', () => { cmtCount.textContent = `${input.value.length}/500`; });
+    const sendBtn = h('button', { class: 'btn primary' }, '댓글 등록');
 
     async function loadComments() {
       try {
@@ -69,11 +71,11 @@ export async function render({ params }) {
       const text = input.value.trim();
       if (!text) return;
       sendBtn.disabled = true;
-      try { await api.addComment(post.id, text); input.value = ''; post.comment_count += 1; await loadComments(); } catch (e) { toast(friendlyError(e)); } finally { sendBtn.disabled = false; }
+      try { await api.addComment(post.id, text); input.value = ''; cmtCount.textContent = '0/500'; post.comment_count += 1; await loadComments(); } catch (e) { toast(friendlyError(e)); } finally { sendBtn.disabled = false; }
     });
 
     // 더보기 메뉴 (내 글: 수정/삭제, 남의 글: 신고/차단)
-    const menuBtn = h('button', { class: 'icon-btn hero-btn r', 'aria-label': '더보기', onclick: () => { if (!needLogin()) openMenu(); } }, '⋯');
+    const menuBtn = h('button', { class: 'icon-btn', 'aria-label': '더보기', onclick: () => { if (!needLogin()) openMenu(); } }, '⋯');
     function openMenu() {
       const body = h('div', { class: 'sheet-body col', style: { gap: '8px' } });
       const ctl = openSheet(body, { title: '메뉴' });
@@ -155,22 +157,17 @@ export async function render({ params }) {
     }
     drawContent();
     const imgs = post.image_paths || [];
-    const pager = imgs.length > 1 ? h('span', { class: 'pager' }, `1/${imgs.length}`) : null;
-    // 사진은 세로로 쭉 이어서(꽉 찬 폭) 내려가며 보고, 그 아래로 글이 이어져요
-    const strip = imgs.length ? h('div', { class: 'detail-photos' }, imgs.map((p, i) => photoImg(p, { eager: i === 0, alt: `첨부 사진 ${i + 1}` }))) : null;
-    if (strip && pager && 'IntersectionObserver' in window) {
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach((en) => { if (en.isIntersecting && en.intersectionRatio >= 0.5) pager.textContent = `${[...strip.children].indexOf(en.target) + 1}/${imgs.length}`; });
-      }, { threshold: [0.5] });
-      [...strip.children].forEach((c) => io.observe(c));
-      cleanups.push(() => io.disconnect());
-    }
+    // 사진은 둥근 모서리로 깔끔하게, 가로 폭에 맞춰 세로로 이어서 보여줘요
+    const strip = imgs.length ? h('div', { class: 'detail-photos rounded' }, imgs.map((p, i) => photoImg(p, { eager: i === 0, alt: `첨부 사진 ${i + 1}` }))) : null;
     const placeEl = h('div', { class: 'place-box' });
     function drawPlace() {
       if (!post.place_name) { placeEl.classList.add('hidden'); return; }
       placeEl.classList.remove('hidden');
-      fill(placeEl, h('div', { class: 'd-h', style: { marginTop: '20px' } }, '위치'),
-        h('div', { class: 'd-place' }, icon('pin', 18), post.place_name), mapLinks(post.place_name));
+      fill(placeEl, h('div', { class: 'place-card' }, h('div', { class: 'pc-label' }, '위치'),
+        h('button', { class: 'place-row', onclick: () => {
+          const body = h('div', { class: 'sheet-body' }, h('p', { class: 'd-place' }, icon('pin', 18), post.place_name), mapLinks(post.place_name));
+          openSheet(body, { title: '지도로 보기' });
+        } }, h('span', { class: 'pn' }, '📍 ', post.place_name), h('span', { class: 'go' }, '지도 보기 ›'))));
     }
     drawPlace();
     // 수정 아이콘: 사진 아래 "상세 설명" 제목 옆 (내 글일 때만)
@@ -180,28 +177,52 @@ export async function render({ params }) {
       contentEl);
     drawContent();
 
-    const detailHead = imgs.length
-      ? h('div', { class: 'hero' },
-        h('div', { class: 'hero-bar' }, h('button', { class: 'icon-btn hero-btn l', 'aria-label': '뒤로가기', onclick: () => back() }, icon('back', 22)), menuBtn, pager),
-        strip)
-      : subbar('글 보기', { right: menuBtn });
+    // 끌어올리기: 올린 지(또는 마지막 올림) 24시간이 지나면 목록 맨 위로. 노출 기간은 설정(기본 10일)
+    const bumpHours = state.settings.bump_hours || 24;
+    const expireDays = state.settings.post_expire_days || 10;
+    const ownerBox = h('div', { class: 'owner-box' });
+    function drawOwner() {
+      if (!post.is_mine) { ownerBox.classList.add('hidden'); return; }
+      const wait = new Date(post.bumped_at || post.created_at).getTime() + bumpHours * 3600e3 - Date.now();
+      const bump = h('button', { class: 'btn bump block', disabled: wait > 0 }, wait > 0 ? `⏳ ${Math.ceil(wait / 3600e3)}시간 뒤에 끌어올릴 수 있어요` : '⬆ 끌어올리기');
+      bump.addEventListener('click', async () => {
+        bump.disabled = true;
+        try { await api.bumpPost(post.id); post.bumped_at = new Date().toISOString(); toast('목록 맨 위로 올렸어요! ⬆'); drawOwner(); } catch (e) { toast(friendlyError(e)); drawOwner(); }
+      });
+      fill(ownerBox,
+        h('div', { class: 'row gap' },
+          h('button', { class: 'btn primary', onclick: editContent }, '수정'),
+          h('button', { class: 'btn outline-danger', onclick: async () => {
+            if (!(await confirmDialog('이 글을 삭제할까요? 되돌릴 수 없어요.', { okText: '삭제', danger: true }))) return;
+            try { await api.deletePost(post.id); await removePostImages(post.image_paths || []); toast('삭제했어요'); back(); } catch (e) { toast(friendlyError(e)); }
+          } }, '삭제')),
+        bump,
+        h('p', { class: 'hint' }, `올린 지 ${bumpHours}시간이 지난 글을 목록 맨 위로 다시 올려요. 노출 기간은 ${expireDays}일이에요.`));
+    }
+    drawOwner();
 
     fill(root,
-      detailHead,
-      h('div', { class: `detail-sheet ${imgs.length ? '' : 'nophoto'}` },
-        h('span', { class: 'tag-badge' }, badgeText(post)),
+      subbar('글 보기', { right: menuBtn }),
+      h('div', { class: 'detail-sheet nophoto' },
+        strip,
+        h('div', { class: 'tag-row' }, h('span', { class: 'tag-badge tab' }, tabLabel(post.tab)), post.category ? h('span', { class: 'tag-badge' }, categoryById(post.category)?.name || '') : ''),
         titleEl,
         h('div', { class: 'd-author' },
-          avatarBadge(post.avatar, 46, avBg(post.author_id)),
-          h('div', { class: 'grow' }, h('b', null, post.nickname), h('div', { class: 'meta' }, `${post.region_name || ''} · ${timeAgo(post.created_at)}`)),
-          post.reward_level > 0 ? h('span', { class: 'badge reward' }, `열람 보상 +${post.reward_level * (state.settings.view_reward_unit || 10)}P`) : ''),
-        h('div', { class: 'post-actions' }, likeBtn, h('button', null, icon('comment', 20), h('span', null, fmtNum(post.comment_count))),
-          h('button', { 'aria-label': '공유', onclick: () => { const tt = splitPost(post.content).title; return shareLink({ title: tt || '참말로유', text: `[참말로유] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin + location.pathname}#/post/${post.id}` }); } }, icon('share', 20), h('span', null, '공유'))),
+          h('div', { class: 'grow' }, h('span', { class: 'meta' }, `${post.region_name || ''}  ${timeAgo(post.created_at)}`)),
+          avatarBadge(post.avatar, 34, avBg(post.author_id)), h('b', null, post.nickname)),
+        post.reward_level > 0 ? h('div', { class: 'reward-note' }, `🎁 열람 보상 +${post.reward_level * (state.settings.view_reward_unit || 10)}P`) : '',
+        h('div', { class: 'post-actions' },
+          h('span', { class: 'like-wrap' }, likeBtn),
+          h('span', { class: 'stat-mini' }, icon('comment', 17), `댓글 ${fmtNum(post.comment_count)}`),
+          h('span', { class: 'stat-mini' }, icon('eye', 17), `조회 ${fmtNum(post.view_count)}`),
+          h('button', { class: 'share-btn', 'aria-label': '공유', onclick: () => { const tt = splitPost(post.content).title; return shareLink({ title: tt || '참말로유', text: `[참말로유] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin}/#/post/${post.id}` }); } }, icon('share', 18), '공유')),
         bodyWrap,
         placeEl,
-        h('div', { class: 'd-h', style: { marginTop: '22px' } }, '댓글'),
-        commentsBox,
-        h('div', { class: 'comment-form' }, input, sendBtn)));
+        ownerBox),
+      h('div', { class: 'detail-sheet comments-card' },
+        h('div', { class: 'd-h' }, `댓글 ${fmtNum(post.comment_count)}`),
+        input, h('div', { class: 'row between', style: { margin: '4px 0 10px' } }, cmtCount, sendBtn),
+        commentsBox));
 
     loadComments();
   })();
