@@ -466,3 +466,10 @@ b, strong, h1, h2, h3, h4 { font-weight: 400; }
 .prof-stats b { font-size: 17px; }
 .prof-stats span { color: var(--muted); font-size: 12px; }
 .map-sheet, .prof-sheet { padding-left: 16px; padding-right: 16px; }
+
+/* 웹(넓은 화면)에서만: 왼쪽 '검색' 메뉴, 배너의 '광고 둘러보기' 버튼, 출석체크 아래 카테고리 타일 숨김 */
+@media (min-width: 768px) {
+  .tabbar .nav-search { display: none !important; }
+  .hero-banner .hb-browse { display: none !important; }
+  .page.home .cat-tiles { display: none !important; }
+}

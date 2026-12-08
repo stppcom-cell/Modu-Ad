@@ -75,8 +75,8 @@ export async function render() {
     function drawCost() {
       starLabel.textContent = d.rewardLevel ? `${d.rewardLevel}단계 · ${d.rewardLevel * unit}P` : '없음';
       note.textContent = d.rewardLevel === 0
-        ? '열람 보상 없음: 사람들이 글을 읽어도 내 포인트가 줄지 않아요.'
-        : `읽는 사람이 ${d.rewardLevel * unit}P를 받아요 (내 포인트에서 차감, 잔액이 없으면 보상 없이 노출만 돼요).`;
+        ? '별을 눌러 1~5점을 정해요. (같은 별을 한 번 더 누르면 보상 없음)'
+        : `읽는 사람이 "보상 받기" 버튼을 누르면 글당 1번 ${d.rewardLevel * unit}P를 받아요 (내 포인트에서 차감, 잔액이 없으면 보상 없이 노출만 돼요).`;
     }
     drawCost();
     fill(optBox,

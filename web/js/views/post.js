@@ -36,10 +36,37 @@ export async function render({ params }) {
     const needLogin = () => { if (state.session) return false; toast('로그인이 필요해요'); go('/login'); return true; };
     // 조회수는 글을 열 때마다 +1 (비회원 포함). 화면의 숫자도 바로 반영
     const viewEl = h('span', { class: 'stat-mini' }, icon('eye', 17), `조회 ${fmtNum(post.view_count)}`);
-    api.viewPost(post.id).then(async (got) => {
+    api.viewPost(post.id).then(() => {
       post.view_count += 1; viewEl.lastChild.textContent = `조회 ${fmtNum(post.view_count)}`;
-      if (got > 0) { toast(`열람 보상 +${got}P 🎉`); await refreshPoints(); }
     }).catch(() => {});
+
+    // 열람 보상: "보상 받기" 버튼을 눌러야만 지급 (한 사람이 한 글에 1번)
+    const isAdmin = !!state.profile?.is_admin;
+    const rewardPts = (post.reward_level || 0) * (state.settings.view_reward_unit || 10);
+    const rewardBox = h('div', { class: 'reward-note' });
+    let claimed = false;
+    function drawReward() {
+      if (!(post.reward_level > 0)) { rewardBox.classList.add('hidden'); return; }
+      if (post.is_mine) { fill(rewardBox, `🎁 열람 보상 +${rewardPts}P (내 글은 받을 수 없어요)`); return; }
+      if (claimed) { fill(rewardBox, `✅ 열람 보상 +${rewardPts}P 를 이미 받았어요`); return; }
+      const btn = h('button', { class: 'btn primary small' }, `🎁 보상 받기 +${rewardPts}P`);
+      btn.addEventListener('click', async () => {
+        if (needLogin()) return;
+        btn.disabled = true;
+        try {
+          const got = await api.claimViewReward(post.id);
+          claimed = true;
+          toast(`열람 보상 +${got}P 🎉`); await refreshPoints();
+        } catch (e) {
+          if (String(e?.message || e).includes('already_claimed')) { claimed = true; toast('이미 보상을 받은 글이에요'); }
+          else toast(String(e?.message || e).includes('daily_cap') ? '오늘 받을 수 있는 보상을 모두 받았어요' : friendlyError(e));
+        }
+        drawReward();
+      });
+      fill(rewardBox, h('span', null, `🎁 열람 보상 +${rewardPts}P `), btn);
+    }
+    drawReward();
+    if (state.session && !post.is_mine && post.reward_level > 0) api.hasClaimedReward(post.id).then((v) => { if (v) { claimed = true; drawReward(); } }).catch(() => {});
 
     const likeBtn = h('button', { class: post.liked ? 'liked' : '', 'aria-label': '좋아요' }, icon('heart', 20), h('span', null, fmtNum(post.like_count)));
     likeBtn.addEventListener('click', async () => {
@@ -68,7 +95,7 @@ export async function render({ params }) {
           h('div', { class: 'c-body' },
             h('div', { class: 'c-name' }, c.nickname, h('span', { class: 'muted small', style: { marginLeft: '6px', fontWeight: 400 } }, timeAgo(c.created_at))),
             h('div', { class: 'c-text' }, c.content)),
-          c.is_mine ? h('button', { class: 'icon-btn', 'aria-label': '댓글 삭제', onclick: async () => {
+          (c.is_mine || isAdmin) ? h('button', { class: 'icon-btn', 'aria-label': '댓글 삭제', onclick: async () => {
             if (!(await confirmDialog('댓글을 삭제할까요?', { okText: '삭제', danger: true }))) return;
             try { await api.deleteComment(c.id); post.comment_count -= 1; loadComments(); } catch (e) { toast(friendlyError(e)); }
           } }, icon('trash', 18)) : '')));
@@ -96,6 +123,12 @@ export async function render({ params }) {
             try { await api.deletePost(post.id); await removePostImages(post.image_paths || []); toast('삭제했어요'); back(); } catch (e) { toast(friendlyError(e)); }
           } }, icon('trash', 18), '글 삭제'));
       } else {
+        if (isAdmin) add(body,
+          h('button', { class: 'btn danger block', onclick: async () => {
+            ctl.close();
+            if (!(await confirmDialog('[관리자] 이 글을 삭제할까요? 되돌릴 수 없어요.', { okText: '삭제', danger: true }))) return;
+            try { await api.deletePost(post.id); await removePostImages(post.image_paths || []); toast('삭제했어요'); back(); } catch (e) { toast(friendlyError(e)); }
+          } }, icon('trash', 18), '글 삭제 (관리자)'));
         add(body, 
           h('button', { class: 'btn ghost block', onclick: () => { ctl.close(); reportFlow(); } }, icon('flag', 18), '신고하기'),
           h('button', { class: 'btn ghost block', onclick: async () => {
@@ -246,7 +279,7 @@ export async function render({ params }) {
           h('span', { class: 'meta' }, `${post.region_name || ''} · ${fmtDateTime(post.created_at)} (${timeAgo(post.created_at)})`),
           h('button', { class: 'author-chip', 'aria-label': `${post.nickname} 프로필 보기`, onclick: () => showProfile(post.author_id) },
             avatarBadge(post.avatar, 34, avBg(post.author_id)), h('b', null, post.nickname))),
-        post.reward_level > 0 ? h('div', { class: 'reward-note' }, `🎁 열람 보상 +${post.reward_level * (state.settings.view_reward_unit || 10)}P`) : '',
+        rewardBox,
         h('div', { class: 'post-actions' },
           h('span', { class: 'like-wrap' }, likeBtn),
           h('span', { class: 'stat-mini' }, icon('comment', 17), `댓글 ${fmtNum(post.comment_count)}`),

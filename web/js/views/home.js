@@ -132,7 +132,7 @@ export async function render({ query } = {}) {
         h('small', null, '광고비 걱정 없이,\n누구나 쉽게 시작하는 무료광고'),
         h('div', { class: 'hb-btns' },
           h('button', { class: 'btn primary', onclick: () => go('/compose') }, icon('edit', 16), '무료 광고 등록하기'),
-          h('button', { class: 'btn outline', onclick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) }, icon('search', 16), '광고 둘러보기'))),
+          h('button', { class: 'btn outline hb-browse', onclick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) }, icon('search', 16), '광고 둘러보기'))),
       h('img', { class: 'hb-art', src: 'icons/hero-banner.webp', alt: '', width: 459, height: 225, loading: 'eager' })),
     attend ? h('div', { class: 'mid-attend' }, attend.el) : '');
 

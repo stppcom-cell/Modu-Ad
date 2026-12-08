@@ -68,6 +68,8 @@ export async function listMyPosts() {
 // ----- 반응 -----
 export const toggleLike = (postId) => rpc('toggle_like', { p_post_id: postId });
 export const viewPost = (postId) => rpc('view_post', { p_post_id: postId });
+export const claimViewReward = (postId) => rpc('claim_view_reward', { p_post_id: postId });
+export const hasClaimedReward = (postId) => rpc('has_claimed_view_reward', { p_post_id: postId });
 
 export async function addComment(postId, content) {
   const { error } = await sb().from('comments').insert({ post_id: postId, author_id: state.profile.id, content });
