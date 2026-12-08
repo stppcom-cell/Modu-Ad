@@ -4,7 +4,7 @@
   const av = { face: 0, skin: 1, hair: 2, hairColor: 1, brow: 0, eye: 1, mouth: 1, blush: 1, top: 1, topColor: 2, cap: false, glasses: false, bag: false };
   const mk = (i, t, body, cat, rr, photos, lvl) => ({
     id: `00000000-0000-0000-0000-00000000000${i}`, author_id: i % 2 ? uid : '22222222-2222-2222-2222-222222222222',
-    nickname: ['카페좋아', '헬스라이프', '우리동네빵집', '모두의광고러'][i % 4], avatar: av, tab: 'personal', category: cat,
+    nickname: ['카페좋아', '헬스라이프', '우리동네빵집', '참말로유러'][i % 4], avatar: av, tab: 'personal', category: cat,
     region_code: 'KR-11-680', region_name: '서울 강남구', preview: `${t}\n${body}`, content: `${t}\n${body}`,
     image_paths: Array.from({ length: photos }, (_, k) => `u/${i}_${k}.jpg`), place_name: '강남역 근처', reward_level: lvl,
     lat: 37.5, lng: 127.0, view_count: 10 * i, like_count: 12 * i, comment_count: i, created_at: new Date(Date.now() - i * 3600e3).toISOString(),
@@ -16,7 +16,7 @@
     mk(3, '원룸 단기 임대합니다', '역세권 신축, 즉시 입주 가능', 'realty', 1, 2, 1),
     mk(4, '동네 빵집 신메뉴 출시', '갓 구운 소금빵이 나왔어요', 'food', 1, 0, 0),
   ];
-  const profile = { id: uid, name: '홍길동', nickname: '모두의광고러', member_type: 'personal', region_code: 'KR-11-680', interests: ['food'], avatar: av, points: 1240, onboarded: true, login_streak: 3, last_login_date: '2000-01-01', referral_code: 'abc123', created_at: new Date().toISOString() };
+  const profile = { id: uid, name: '홍길동', nickname: '참말로유러', member_type: 'personal', region_code: 'KR-11-680', interests: ['food'], avatar: av, points: 1240, onboarded: true, login_streak: 3, last_login_date: '2000-01-01', referral_code: 'abc123', created_at: new Date().toISOString() };
   const cats = [['food', '맛집'], ['town', '우리동네'], ['event', '이벤트'], ['flea', '벼룩시장'], ['job', '구인구직'], ['realty', '부동산'], ['health', '운동/건강'], ['etc', '기타']].map(([id, name], i) => ({ id, name, color: '#1f5eff', sort: i }));
   const handlers = {
     get_my_profile: () => [profile], get_feed: () => posts, get_post: (a) => [posts.find((p) => p.id === a.p_id) || posts[0]],

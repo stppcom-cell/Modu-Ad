@@ -5,6 +5,11 @@
 
 -- 1) 비회원(로그인 전)도 "글 목록/글 보기/댓글 보기"만 가능 -------------------------------
 --    쓰기(좋아요·댓글·글쓰기 등)는 여전히 로그인 필요. 직접 표(posts) 읽기는 계속 막혀 있어요.
+-- (이미 있는 옛 버전의 반환 형태가 달라도 에러 나지 않도록, 먼저 지우고 다시 만들어요. 지워지는 건 함수 "껍데기"뿐이고 데이터는 그대로예요)
+drop function if exists public.get_feed(text, text, text, text, int, timestamptz, int);
+drop function if exists public.get_post(uuid);
+drop function if exists public.get_comments(uuid);
+
 create or replace function public.get_feed(
   p_tab text default null, p_category text default null, p_region text default null, p_query text default null,
   p_cursor_rank int default null, p_cursor_at timestamptz default null, p_limit int default 20

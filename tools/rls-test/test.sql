@@ -100,12 +100,18 @@ begin
   -- 열람 보상: 중복 방지 + 글쓴이 포인트에서 차감
   select points into pts from profiles where id=A;
   set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
-  n := view_post(pid); reset role; insert into results values ('글을 처음 열람하면 보상(별 3개=30P)', n=30);
+  n := view_post(pid); reset role; insert into results values ('글을 열기만 하면 보상 없음(버튼을 눌러야 함)', n=0 and (select points from profiles where id=A)=pts);
   set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
-  n := view_post(pid); reset role; insert into results values ('같은 글을 또 열면 보상 없음(어뷰징 방지)', n=0);
+  n := claim_view_reward(pid); reset role; insert into results values ('보상 받기 버튼을 누르면 보상(별 3개=30P)', n=30);
+  begin set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
+    perform claim_view_reward(pid); reset role; insert into results values ('같은 글에 보상 2번은 불가(어뷰징 방지)', false);
+  exception when others then reset role; insert into results values ('같은 글에 보상 2번은 불가(어뷰징 방지)', sqlerrm like '%already_claimed%'); end;
+  begin set local role anon; perform claim_view_reward(pid); reset role; insert into results values ('비회원은 보상 버튼 사용 불가', false);
+  exception when others then reset role; insert into results values ('비회원은 보상 버튼 사용 불가', true); end;
   insert into results values ('보상은 글쓴이 포인트에서 차감', (select points from profiles where id=A)=pts-30);
   set local role authenticated; perform set_config('request.jwt.claim.sub', A::text, true);
-  n := view_post(pid); reset role; insert into results values ('내 글을 열람해도 보상 없음', n=0);
+  begin perform claim_view_reward(pid); reset role; insert into results values ('내 글은 보상 받을 수 없음', false);
+  exception when others then reset role; insert into results values ('내 글은 보상 받을 수 없음', sqlerrm like '%own_post%'); end;
 
   -- 로그인 보너스 (하루 1번 10P) + 연속 7일 +50P + 랜덤 당첨
   update app_settings set value='100000000' where key='lucky_big_odds';
@@ -212,6 +218,71 @@ begin
   begin set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
     perform reorder_post_images(pid, (select image_paths from posts where id=pid)); reset role; insert into results values ('★ 남의 글 사진 순서를 바꿀 수 없다', false);
   exception when others then reset role; insert into results values ('★ 남의 글 사진 순서를 바꿀 수 없다', sqlerrm like '%forbidden%'); end;
+
+  -- ===== 013: 끌어올리기 / 노출기간 =====
+  begin set local role authenticated; perform set_config('request.jwt.claim.sub', A::text, true);
+    perform bump_post(pid); reset role; insert into results values ('24시간 안에는 끌어올릴 수 없다', false);
+  exception when others then reset role; insert into results values ('24시간 안에는 끌어올릴 수 없다', sqlerrm like '%bump_too_soon%'); end;
+  update posts set bumped_at = now() - interval '2 days' where id = pid;
+  perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
+  perform bump_post(pid); reset role;
+  insert into results values ('24시간이 지나면 끌어올릴 수 있다', (select bumped_at from posts where id=pid) > now() - interval '1 minute');
+  begin set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
+    perform bump_post(pid); reset role; insert into results values ('★ 남의 글은 끌어올릴 수 없다', false);
+  exception when others then reset role; insert into results values ('★ 남의 글은 끌어올릴 수 없다', sqlerrm like '%forbidden%'); end;
+  update posts set bumped_at = now() - interval '11 days' where id = pid;
+  perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
+  insert into results values ('노출 기간(10일)이 지난 글은 목록에서 빠진다', not exists (select 1 from get_feed() where id = pid));
+  insert into results values ('기간이 지나도 글 주소로는 열린다', exists (select 1 from get_post(pid)));
+  reset role;
+  update posts set bumped_at = now() where id = pid;
+
+  -- ===== 014: 조회수 / 최신순 / 관리자 무제한 / 프로필 =====
+  select view_count into n from posts where id=pid;
+  set local role anon; perform view_post(pid); reset role;
+  insert into results values ('비회원이 글을 열어도 조회수가 오른다', (select view_count from posts where id=pid) = n + 1);
+  perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
+  perform view_post(pid); reset role;
+  insert into results values ('글쓴이가 열어도 조회수가 오른다(보상은 없음)', (select view_count from posts where id=pid) = n + 2);
+  -- 관리자 글을 열람하면: 읽은 사람은 보상, 관리자 포인트는 그대로(무제한)
+  declare apid uuid; bp int; ap int; begin
+    perform set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444', true); set local role authenticated;
+    apid := create_post('business','관리자 보상글','biz','BS',null,null,null,null,2); reset role;
+    select points into bp from profiles where id=B;
+    perform set_config('request.jwt.claim.sub', B::text, true); set local role authenticated;
+    n := claim_view_reward(apid); reset role;
+    select points into ap from profiles where id='44444444-4444-4444-4444-444444444444';
+    insert into results values ('관리자 글 열람: 읽은 사람은 보상을 받는다', n > 0 and (select points from profiles where id=B) = bp + n);
+    insert into results values ('관리자 포인트는 줄지 않는다(무제한)', ap = 0);
+    -- 최신순: 방금 올린 관리자 글이 목록 맨 위 (테스트는 한 트랜잭션이라 시각을 직접 찍어 줘요)
+    update posts set bumped_at = now() + interval '1 minute' where id = apid;
+    perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
+    insert into results values ('새로 올린 글이 목록 맨 위에 온다', (select id from get_feed() limit 1) = apid);
+    reset role;
+  end;
+  begin set local role anon; perform * from get_public_profile(A); reset role; insert into results values ('글쓴이 프로필(공개 정보만) 조회 가능', (select count(*) from get_public_profile(A)) = 1 );
+  exception when others then reset role; insert into results values ('글쓴이 프로필(공개 정보만) 조회 가능', false); end;
+
+  -- ===== 015: 관리자 삭제 권한 =====
+  declare dpid uuid; dcid uuid; ADM uuid := '44444444-4444-4444-4444-444444444444'; k int; begin
+    perform set_config('request.jwt.claim.sub', B::text, true); set local role authenticated;
+    dpid := create_post('business','삭제시험글','biz','BS',null,null,null,null,0);
+    insert into comments(post_id, author_id, content) values (pid, B, '삭제시험댓글') returning id into dcid; reset role;
+    -- 일반 회원(A)은 남의 글/댓글을 못 지움
+    perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
+    delete from comments where id = dcid; get diagnostics k = row_count; reset role;
+    insert into results values ('일반 회원은 남의 댓글을 지울 수 없다', k = 0);
+    perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
+    delete from posts where id = dpid; get diagnostics k = row_count; reset role;
+    insert into results values ('일반 회원은 남의 글을 지울 수 없다', k = 0);
+    -- 관리자는 지울 수 있음
+    perform set_config('request.jwt.claim.sub', ADM::text, true); set local role authenticated;
+    delete from comments where id = dcid; get diagnostics k = row_count; reset role;
+    insert into results values ('관리자는 남의 댓글을 지울 수 있다', k = 1);
+    perform set_config('request.jwt.claim.sub', ADM::text, true); set local role authenticated;
+    delete from posts where id = dpid; get diagnostics k = row_count; reset role;
+    insert into results values ('관리자는 남의 글을 지울 수 있다', k = 1);
+  end;
 
   -- 신고 3건 → 자동 숨김
   insert into auth.users(id) select gen_random_uuid() from generate_series(1,3);

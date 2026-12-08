@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "모두의 광고 - 웹 + 안드로이드",
+  "description": "참말로유 - 웹 + 안드로이드",
   "scripts": {
     "config": "node scripts/build-config.mjs",
     "dev": "node scripts/dev-server.mjs",

@@ -1,6 +1,6 @@
 {
   "appId": "kr.app.modugwanggo",
-  "appName": "모두의 광고",
+  "appName": "참말로유",
   "webDir": "dist",
   "backgroundColor": "#f4f7fd",
   "android": { "allowMixedContent": false },
