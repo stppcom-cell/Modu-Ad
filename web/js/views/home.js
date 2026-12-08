@@ -85,8 +85,14 @@ export async function render({ query } = {}) {
     } catch (e) {
       if (myGen === gen) { clear(feed); add(feed, h('div', { class: 'empty-state' }, friendlyError(e))); }
     } finally {
-      if (myGen === gen) { loading = false; drawMore(); }
+      if (myGen === gen) { loading = false; placeMid(); drawMore(); }
     }
+  }
+
+  // 광고 5개 뒤에 배너+출석체크 넣기 (5개가 안 되면 맨 끝)
+  function placeMid() {
+    const cards = [...feed.children].filter((c) => c.classList.contains('post-card'));
+    if (cards.length >= 5) cards[4].after(mid); else feed.append(mid);
   }
 
   function drawMore() {
@@ -115,22 +121,23 @@ export async function render({ query } = {}) {
   const offFocus = on('focus-search', focusSearch);
   if (query?.search) setTimeout(focusSearch, 120);
 
-  const el = h('main', { class: 'page home' },
-    h('div', { class: 'topbar' }, head,
-      h('div', { class: 'searchbar' }, h('span', { class: 's-icon' }, icon('search', 18)), search),
-      h('button', { class: 'btn primary top-cta', onclick: () => go('/compose') }, icon('plus', 18), '광고 등록하기')),
-    // 환영 배너
+  // 광고 5개 뒤에 나오는 묶음: 메인 배너 + 출석체크
+  const mid = h('div', { class: 'mid-block' },
     h('section', { class: 'hero-banner' },
       h('div', { class: 'hb-text' }, h('h2', null, '우리 가게를', h('br'), h('em', null, '무료'), '로 알려보세요!'),
         h('small', null, '광고비 걱정 없이,\n누구나 쉽게 시작하는 무료광고'),
         h('div', { class: 'hb-btns' },
           h('button', { class: 'btn primary', onclick: () => go('/compose') }, icon('edit', 16), '무료 광고 등록하기'),
-          h('button', { class: 'btn outline', onclick: () => document.querySelector('.cat-tiles')?.scrollIntoView({ behavior: 'smooth' }) }, icon('search', 16), '광고 둘러보기'))),
+          h('button', { class: 'btn outline', onclick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) }, icon('search', 16), '광고 둘러보기'))),
       h('img', { class: 'hb-art', src: 'icons/hero-banner.webp', alt: '', width: 459, height: 225, loading: 'eager' })),
-    attend ? h('div', { style: { padding: '0 16px' } }, attend.el) : '',
+    attend ? h('div', { class: 'mid-attend' }, attend.el) : '');
+
+  const el = h('main', { class: 'page home' },
+    h('div', { class: 'topbar' }, head,
+      h('div', { class: 'searchbar' }, h('span', { class: 's-icon' }, icon('search', 18)), search),
+      h('button', { class: 'btn primary top-cta', onclick: () => go('/compose') }, icon('plus', 18), '광고 등록하기')),
     tilesEl,
-    h('div', { class: 'sec-head' }, h('h3', null, '새로 올라온 광고 ', h('span', { 'aria-hidden': 'true' }, '🔥')), regionBtn),
-    h('div', { class: 'tabs-wrap' }, tabsEl),
+    h('div', { class: 'tabs-wrap' }, tabsEl, regionBtn),
     feed, moreWrap,
     h('section', { class: 'feat-strip' },
       ...[['🎁', '누구나 무료로', '광고 가능!'], ['⚡', '간편한 등록으로', '빠르게 홍보!'], ['🏪', '다양한 카테고리로', '원하는 광고를!'], ['🤝', '모두가 함께하는', '광고 플랫폼!']]
