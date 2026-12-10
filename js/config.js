@@ -1,7 +1,7 @@
-// 공개용 설정 파일 (anon 키는 공개용 열쇠예요. 비밀 키(service_role/secret)는 절대 넣지 마세요)
+// 공개용 설정 파일 (publishable 키는 공개용이에요. secret / service_role 키는 절대 넣지 마세요)
 export const CONFIG = {
-  "SUPABASE_URL": "여기에_Supabase_주소(https://....supabase.co)",
-  "SUPABASE_ANON_KEY": "여기에_anon_public_키",
+  "SUPABASE_URL": "https://xvknbxrkqkjjspvcsfif.supabase.co",
+  "SUPABASE_ANON_KEY": "sb_publishable_SMWeitn9w5FbW2M4lMn9KA_Jv0nChYz",
   "APP_URL": "https://modu-ad.stppcom.workers.dev/",
   "ANDROID_SCHEME": "kr.app.modugwanggo",
   "CONTACT_EMAIL": "stppbabe@gmail.com",
