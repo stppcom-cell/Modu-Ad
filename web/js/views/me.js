@@ -1,9 +1,9 @@
 // 마이: 내 프로필, 프로필 수정, 내 글, 개인정보처리방침, 로그아웃, 회원 탈퇴
 import { h, add, fill, icon, toast, openSheet, confirmDialog, fmtNum, timeAgo } from '../lib/dom.js';
-import { currentStreak, luckyText } from '../lib/points.js';
+import { currentStreak } from '../lib/points.js';
 import { splitPost } from '../lib/content.js';
 import { photoImg } from '../services/storage.js';
-import { state, MEMBER_TYPES, tabLabel } from '../state.js';
+import { state } from '../state.js';
 import { updateProfile, listMyPosts } from '../services/api.js';
 import { loadMyProfile, signOut, deleteMyAccount } from '../services/auth.js';
 import { tabbar } from '../components/tabbar.js';
@@ -23,14 +23,12 @@ export async function render() {
   let tab = 'settings';   // 마이를 누르면 설정이 먼저, 오른쪽이 내 광고
 
   function editProfile() {
-    const d = { nickname: p.nickname, memberType: p.member_type, region: p.region_code, interests: [...(p.interests || [])] };
+    const d = { nickname: p.nickname, region: p.region_code, interests: [...(p.interests || [])] };
     const body = h('div', { class: 'sheet-body' });
     const nick = h('input', { class: 'input', value: d.nickname, maxlength: 12 });
     const draw = () => {
       fill(body, 
         h('div', { class: 'field' }, h('label', null, '닉네임'), nick),
-        h('div', { class: 'field' }, h('label', null, '회원 유형'),
-          h('div', { class: 'chips wrap' }, MEMBER_TYPES.map((t) => h('button', { class: `chip outline ${d.memberType === t.id ? 'sel' : ''}`, onclick: () => { d.memberType = t.id; draw(); } }, t.label)))),
         h('div', { class: 'field' }, h('label', null, '내 지역'),
           h('button', { class: 'opt-row', style: { marginTop: 0 }, onclick: async () => { const r = await pickRegion({ value: d.region, minLevel: 2 }); if (r) { d.region = r; draw(); } } }, icon('pin', 18), regionFull(d.region))),
         h('div', { class: 'field' }, h('label', null, '관심분야'),
@@ -43,7 +41,6 @@ export async function render() {
           const patch = {};
           const n = nick.value.trim();
           if (n !== p.nickname) patch.nickname = n;
-          if (d.memberType !== p.member_type) patch.memberType = d.memberType;
           if (d.region !== p.region_code) patch.region = d.region;
           if (JSON.stringify(d.interests) !== JSON.stringify(p.interests)) patch.interests = d.interests;
           if (!Object.keys(patch).length) { ctl.close(); return; }
@@ -87,12 +84,12 @@ export async function render() {
       h('div', { class: 'me-av' }, avatarBadge(p.avatar, 104, '#d9f3e8'),
         h('button', { class: 'cam', 'aria-label': '아바타 꾸미기', onclick: () => go('/avatar') }, icon('camera', 15))),
       h('div', { class: 'me-name' }, p.nickname, h('button', { 'aria-label': '프로필 수정', onclick: editProfile }, icon('edit', 16))),
-      h('p', { class: 'muted small' }, `${tabLabel(p.member_type)} · ${regionFull(p.region_code)}`),
+      h('p', { class: 'muted small' }, regionFull(p.region_code)),
       h('div', { class: 'me-stats' },
         h('div', null, postCount, h('span', null, '내 광고')),
         h('div', null, h('b', null, p.is_admin ? '무제한' : `${fmtNum(p.points)}P`), h('span', null, '보유 포인트')),
         h('div', null, h('b', null, `${currentStreak(p)}일`), h('span', null, '연속 출석'))),
-      h('div', { class: 'me-note' }, luckyText())),
+      ''),
     tabsEl, tabBody,
     tabbar('me'));
   drawTab();

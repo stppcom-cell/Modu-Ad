@@ -16,16 +16,4 @@ export const on = (name, fn) => {
   return () => bus.removeEventListener(name, h);
 };
 
-export const TABS = [
-  { id: 'personal', label: '개인' },
-  { id: 'business', label: '소상공인' },
-  { id: 'company', label: '기업' },
-  { id: 'news', label: '소식' },
-];
-export const MEMBER_TYPES = [
-  { id: 'personal', label: '개인', desc: '동네 이웃에게 알리고 싶어요' },
-  { id: 'business', label: '소상공인', desc: '우리 가게를 홍보할래요' },
-  { id: 'company', label: '기업', desc: '회사/브랜드를 알릴래요' },
-];
-export const tabLabel = (id) => TABS.find((t) => t.id === id)?.label || '';
 export const categoryById = (id) => state.categories.find((c) => c.id === id);

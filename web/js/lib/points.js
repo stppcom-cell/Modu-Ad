@@ -10,7 +10,3 @@ export function currentStreak(p = state.profile) {
   return last === kstDay(0) || last === kstDay(-1) ? (p.login_streak || 0) : 0;
 }
 
-/** 포인트 아래에 보여 주는 랜덤 보너스 안내 문구 */
-export function luckyText() {
-  return '출석체크하면 포인트를 받아요! 작은 확률로 30P, 아주 드물게 100P! 를 얻을 수 있어요 🎲';
-}

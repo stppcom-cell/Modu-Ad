@@ -22,7 +22,7 @@ export async function loadBasics() {
 
 // ----- 피드 -----
 export const getFeed = (p) => rpc('get_feed', {
-  p_tab: p.tab ?? null, p_category: p.category ?? null, p_region: p.region ?? null, p_query: p.query ?? null,
+  p_tab: null, p_category: p.category ?? null, p_region: p.region ?? null, p_query: p.query ?? null,
   p_cursor_rank: p.cursorRank ?? null, p_cursor_at: p.cursorAt ?? null, p_limit: 20,
 });
 
@@ -36,7 +36,7 @@ export const getComments = (postId) => rpc('get_comments', { p_post_id: postId }
 // ----- 글 -----
 export const getQuota = () => rpc('get_post_quota');
 export const createPost = (p) => rpc('create_post', {
-  p_tab: p.tab, p_content: p.content, p_category: p.category ?? null, p_region_code: p.region ?? null,
+  p_tab: null, p_content: p.content,   // 탭(개인/소상공인/기업/소식) 개념 삭제 → 항상 null p_category: p.category ?? null, p_region_code: p.region ?? null,
   p_image_paths: p.imagePaths || [], p_place_name: p.placeName ?? null, p_lat: p.lat ?? null, p_lng: p.lng ?? null,
   p_reward_level: 0,   // 별 제도 폐지(서버는 값을 무시하고 0 저장)
 });
@@ -59,7 +59,7 @@ export async function deletePost(id) {
 }
 export async function listMyPosts() {
   const { data, error } = await sb().from('posts')
-    .select('id,content,tab,status,image_paths,like_count,comment_count,view_count,created_at')
+    .select('id,content,status,image_paths,like_count,comment_count,view_count,created_at')
     .eq('author_id', state.profile.id).order('created_at', { ascending: false }).limit(50);
   if (error) throw error;
   return data;
@@ -91,12 +91,15 @@ export async function blockUser(userId) {
 // ----- 포인트 / 프로필 / 아바타 -----
 export const claimLoginBonus = () => rpc('claim_login_bonus');
 export const completeOnboarding = (p) => rpc('complete_onboarding', {
-  p_name: p.name, p_nickname: p.nickname, p_member_type: p.memberType, p_region_code: p.region,
+  p_name: p.name, p_nickname: p.nickname, p_member_type: null, p_region_code: p.region,
   p_interests: p.interests, p_avatar: p.avatar, p_referral_code: p.referral || null,
 });
 export const updateProfile = (p) => rpc('update_profile', {
-  p_nickname: p.nickname ?? null, p_member_type: p.memberType ?? null, p_region_code: p.region ?? null, p_interests: p.interests ?? null,
+  p_nickname: p.nickname ?? null, p_member_type: null, p_region_code: p.region ?? null, p_interests: p.interests ?? null,
 });
+export const getPointStatus = () => rpc('get_point_status');   // 한도·곧 사라질 포인트(서버에서 만료 정리도 해 줘요)
+export const getNotifications = () => rpc('get_notifications');
+export const markNotificationsRead = () => rpc('mark_notifications_read');
 export const changeAvatar = (avatar) => rpc('change_avatar', { p_avatar: avatar });
 
 export async function listLedger() {

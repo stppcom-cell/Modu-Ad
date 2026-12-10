@@ -1,12 +1,12 @@
 // 홈 화면의 작은 블록들: 미니 광고 카드, 순위 목록, 내 주변, 인기 검색어, 오늘의 발견, 광고 등록 안내
 import { h, icon, fmtNum, timeAgo, svgEl } from '../lib/dom.js';
 import { go } from '../router.js';
-import { categoryById, tabLabel } from '../state.js';
+import { categoryById } from '../state.js';
 import { photoImg } from '../services/storage.js';
 import { splitPost } from '../lib/content.js';
 import { catEmoji, catBg } from '../lib/categoryUi.js';
 
-const badgeOf = (p) => categoryById(p.category)?.name || tabLabel(p.tab) || '';
+const badgeOf = (p) => categoryById(p.category)?.name || '';
 const titleOf = (p) => splitPost(p.content).title || '광고';
 
 /** 사진이 위, 제목·지역·시간·조회·좋아요가 아래인 작은 카드 (가로 스크롤 줄에 사용) */

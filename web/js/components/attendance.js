@@ -14,7 +14,7 @@ export function attendanceCard(onDone) {
     fill(el,
       h('div', { class: 'attend-text' },
         h('b', null, done ? '오늘 출석체크 완료! ✅' : '📅 오늘의 출석체크'),
-        h('span', null, done ? `${currentStreak()}일 연속 출석 중 · 내일 또 만나요` : `누르면 +${base}P! 작은 확률로 30P, 아주 드물게 100P!`)),
+        h('span', null, done ? `${currentStreak()}일 연속 출석 중 · 내일 또 만나요` : `누르면 +${base}P를 받아요!`)),
       h('button', { class: 'btn primary small', disabled: done || busy, onclick: async () => {
         busy = true; draw();
         try { const r = await claimAndShow(); if (!r?.claimed) toast('오늘은 이미 출석했어요'); onDone?.(); }

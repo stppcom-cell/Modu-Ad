@@ -1,6 +1,6 @@
 // 글 상세: 사진(큰 것), 지도, 좋아요, 댓글, 신고/차단, 내 글 수정·삭제, 열람 보상
 import { h, add, fill, icon, toast, timeAgo, fmtNum, openSheet, confirmDialog, clear } from '../lib/dom.js';
-import { state, categoryById, tabLabel } from '../state.js';
+import { state, categoryById } from '../state.js';
 import * as api from '../services/api.js';
 import { refreshPoints } from '../services/auth.js';
 import { photoImg, thumbUrl, removePostImages } from '../services/storage.js';
@@ -231,7 +231,7 @@ export async function render({ params }) {
         fill(body,
           h('div', { class: 'prof-av' }, avatarBadge(u.avatar, 96, avBg(uid))),
           h('div', { class: 'prof-name' }, u.nickname),
-          h('div', { class: 'prof-tags' }, h('span', { class: 'tag-badge tab' }, tabLabel(u.member_type)), u.region_name ? h('span', { class: 'tag-badge' }, u.region_name) : ''),
+          h('div', { class: 'prof-tags' }, u.region_name ? h('span', { class: 'tag-badge' }, u.region_name) : ''),
           h('div', { class: 'prof-stats' }, h('div', null, h('b', null, fmtNum(u.post_count)), h('span', null, '광고')), h('div', null, h('b', null, fmtDate(u.created_at)), h('span', null, '가입일'))));
       } catch (e) { fill(body, h('p', { class: 'muted' }, friendlyError(e))); }
     }
@@ -260,10 +260,10 @@ export async function render({ params }) {
     function drawOwner() {
       if (!post.is_mine) { ownerBox.classList.add('hidden'); return; }
       const wait = new Date(post.bumped_at || post.created_at).getTime() + bumpHours * 3600e3 - Date.now();
-      const bump = h('button', { class: 'btn bump block', disabled: wait > 0 }, wait > 0 ? `⏳ ${Math.ceil(wait / 3600e3)}시간 뒤에 끌어올릴 수 있어요` : '⬆ 끌어올리기');
+      const bump = h('button', { class: 'btn bump block', disabled: wait > 0 }, wait > 0 ? `⏳ ${Math.ceil(wait / 3600e3)}시간 뒤에 끌어올릴 수 있어요` : `⬆ 끌어올리기 (${state.settings.bump_cost ?? 150}P)`);
       bump.addEventListener('click', async () => {
         bump.disabled = true;
-        try { await api.bumpPost(post.id); post.bumped_at = new Date().toISOString(); toast('목록 맨 위로 올렸어요! ⬆'); drawOwner(); } catch (e) { toast(friendlyError(e)); drawOwner(); }
+        try { await api.bumpPost(post.id); refreshPoints().catch(() => {}); post.bumped_at = new Date().toISOString(); toast('목록 맨 위로 올렸어요! ⬆'); drawOwner(); } catch (e) { toast(friendlyError(e)); drawOwner(); }
       });
       fill(ownerBox,
         h('div', { class: 'row gap' },
@@ -273,7 +273,7 @@ export async function render({ params }) {
             try { await api.deletePost(post.id); await removePostImages(post.image_paths || []); toast('삭제했어요'); back(); } catch (e) { toast(friendlyError(e)); }
           } }, '삭제')),
         bump,
-        h('p', { class: 'hint' }, `올린 지 ${bumpHours}시간이 지난 글을 목록 맨 위로 다시 올려요. 노출 기간은 ${expireDays}일이에요.`));
+        h('p', { class: 'hint' }, `${bumpHours}시간에 1번, ${state.settings.bump_cost ?? 150}P로 목록 맨 위에 다시 올려요. 노출 기간은 ${expireDays}일이에요.`));
     }
     drawOwner();
 
@@ -281,7 +281,7 @@ export async function render({ params }) {
       subbar('글 보기', { right: menuBtn }),
       h('div', { class: 'detail-sheet nophoto' },
         strip,
-        h('div', { class: 'tag-row' }, h('span', { class: 'tag-badge tab' }, tabLabel(post.tab)), post.category ? h('span', { class: 'tag-badge' }, categoryById(post.category)?.name || '') : ''),
+        h('div', { class: 'tag-row' }, post.category ? h('span', { class: 'tag-badge' }, categoryById(post.category)?.name || '') : ''),
         titleEl,
         h('div', { class: 'd-author' },
           h('span', { class: 'meta' }, `${post.region_name || ''} · ${fmtDateTime(post.created_at)} (${timeAgo(post.created_at)})`),
