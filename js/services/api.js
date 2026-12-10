@@ -95,7 +95,8 @@ export const completeOnboarding = (p) => rpc('complete_onboarding', {
   p_interests: p.interests, p_avatar: p.avatar, p_referral_code: p.referral || null,
 });
 export const updateProfile = (p) => rpc('update_profile', {
-  p_nickname: p.nickname ?? null, p_member_type: null, p_region_code: p.region ?? null, p_interests: p.interests ?? null,
+  p_nickname: p.nickname ?? null, p_region_code: p.region ?? null, p_interests: p.interests ?? null,
+  p_gender: p.gender ?? null, p_age_group: p.ageGroup ?? null, p_industry: p.industry ?? null,
 });
 export const getPointStatus = () => rpc('get_point_status');   // 한도·곧 사라질 포인트(서버에서 만료 정리도 해 줘요)
 export const getNotifications = () => rpc('get_notifications');

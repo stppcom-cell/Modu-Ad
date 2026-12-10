@@ -11,9 +11,11 @@ import { avatarBadge } from '../components/avatarView.js';
 import { pickRegion } from '../components/regionPicker.js';
 import { loadRegions, regionFull } from '../lib/regions.js';
 import { friendlyError } from '../lib/errors.js';
+import { GENDERS, AGE_GROUPS, INDUSTRIES } from '../lib/profileOptions.js';
+import { showCelebratePopup } from '../components/luckyPopup.js';
 import { go } from '../router.js';
 
-export async function render() {
+export async function render({ query } = {}) {
   await loadRegions();
   const p = state.profile;
   const root = h('main', { class: 'page' });
@@ -23,7 +25,9 @@ export async function render() {
   let tab = 'settings';   // 마이를 누르면 설정이 먼저, 오른쪽이 내 광고
 
   function editProfile() {
-    const d = { nickname: p.nickname, region: p.region_code, interests: [...(p.interests || [])] };
+    const d = { nickname: p.nickname, region: p.region_code, interests: [...(p.interests || [])], gender: p.gender || null, ageGroup: p.age_group || null, industry: p.industry || null };
+    const bonus = state.settings.profile_bonus ?? 100;
+    const chipRow = (list, key) => h('div', { class: 'chips wrap' }, list.map((o) => h('button', { class: `chip outline ${d[key] === o.id ? 'sel' : ''}`, onclick: () => { d[key] = o.id; draw(); } }, o.label)));
     const body = h('div', { class: 'sheet-body' });
     const nick = h('input', { class: 'input', value: d.nickname, maxlength: 12 });
     const draw = () => {
@@ -36,6 +40,10 @@ export async function render() {
             d.interests = d.interests.includes(c.id) ? d.interests.filter((x) => x !== c.id) : d.interests.length < 8 ? [...d.interests, c.id] : d.interests;
             draw();
           } }, `#${c.name}`)))),
+        h('div', { class: 'field' }, h('label', null, '성별'), chipRow(GENDERS, 'gender')),
+        h('div', { class: 'field' }, h('label', null, '나이'), chipRow(AGE_GROUPS, 'ageGroup')),
+        h('div', { class: 'field' }, h('label', null, '업종'), chipRow(INDUSTRIES, 'industry'),
+          h('span', { class: 'hint' }, state.profile.extra_bonus_at ? '성별·나이·업종은 나만 볼 수 있어요.' : `성별·나이·업종을 모두 입력하면 ${bonus}P를 한 번 드려요! (나만 볼 수 있어요)`)),
         h('button', { class: 'btn primary block', onclick: async () => {
           // 바뀐 칸만 서버로 보냄 (전체 재저장 X)
           const patch = {};
@@ -43,8 +51,22 @@ export async function render() {
           if (n !== p.nickname) patch.nickname = n;
           if (d.region !== p.region_code) patch.region = d.region;
           if (JSON.stringify(d.interests) !== JSON.stringify(p.interests)) patch.interests = d.interests;
+          if (d.gender !== (p.gender || null)) patch.gender = d.gender;
+          if (d.ageGroup !== (p.age_group || null)) patch.ageGroup = d.ageGroup;
+          if (d.industry !== (p.industry || null)) patch.industry = d.industry;
+          if (!d.interests.length) { toast('관심분야를 1개 이상 골라 주세요'); return; }
           if (!Object.keys(patch).length) { ctl.close(); return; }
-          try { await updateProfile(patch); await loadMyProfile(); state.homeFilter = null; ctl.close(); toast('저장했어요'); go('/me', { replace: true }); } catch (e) { toast(friendlyError(e)); }
+          const before = { pts: state.profile.points, had: !!state.profile.extra_bonus_at };
+          try {
+            await updateProfile(patch); await loadMyProfile(); state.homeFilter = null; ctl.close();
+            const got = !before.had && state.profile.extra_bonus_at;   // 이번 저장으로 추가정보 보너스를 받았는지
+            go('/me', { replace: true });
+            if (got) {
+              const gain = state.profile.points - before.pts;
+              if (gain > 0) showCelebratePopup({ title: '프로필 완성! 🎉', amount: gain, lines: ['성별 · 나이 · 업종 입력 보너스'] });
+              else toast('프로필을 저장했어요. (포인트가 가득 차서 보너스는 받지 못했어요)');
+            } else toast('저장했어요');
+          } catch (e) { toast(friendlyError(e)); }
         } }, '저장'));
     };
     const ctl = openSheet(body, { title: '프로필 수정' });
@@ -93,6 +115,7 @@ export async function render() {
     tabsEl, tabBody,
     tabbar('me'));
   drawTab();
+  if (query?.edit) setTimeout(editProfile, 150);   // 가입 직후 팝업의 "지금 입력하기"
 
   listMyPosts().then((rows) => {
     postCount.textContent = String(rows.length);

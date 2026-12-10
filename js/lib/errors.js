@@ -7,6 +7,8 @@ const MESSAGES = {
   invalid_nickname: '닉네임은 2~12자의 한글·영문·숫자·_ 만 쓸 수 있어요.',
   nickname_taken: '이미 사용 중인 닉네임이에요.',
   invalid_region: '지역을 선택해 주세요.',
+  interests_required: '관심분야를 1개 이상 골라 주세요.',
+  invalid_profile_extra: '성별·나이·업종 값이 올바르지 않아요.',
   invalid_interests: '관심분야는 최대 8개까지 고를 수 있어요.',
   invalid_avatar: '아바타 정보가 올바르지 않아요.',
   premium_item_locked: '아직 갖고 있지 않은 유료 아이템이 포함되어 있어요.',

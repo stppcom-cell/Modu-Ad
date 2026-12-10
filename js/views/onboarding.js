@@ -64,7 +64,7 @@ export async function render() {
         nav(() => { step = 2; draw(); }, '다음', !!d.region));
     } else if (step === 2) {
       const noList = !state.categories.length;
-      add(body, h('h2', null, '관심분야를 골라 주세요'), h('p', { class: 'muted', style: { margin: '6px 0 18px' } }, '최대 8개까지 선택할 수 있어요. 건너뛰어도 괜찮아요.'),
+      add(body, h('h2', null, '관심분야를 1개 이상 골라 주세요'), h('p', { class: 'muted', style: { margin: '6px 0 18px' } }, '최소 1개, 최대 8개까지 선택할 수 있어요.'),
         noList ? h('div', { class: 'quota-box' },
           h('p', null, '관심분야 목록을 불러오지 못했어요.'),
           h('p', { class: 'small muted', style: { margin: '6px 0' } }, basicsError ? friendlyError(basicsError) : '서버에서 받은 목록이 비어 있어요. (Supabase 에서 all_in_one.sql 을 실행했는지 확인해 주세요)'),
@@ -81,7 +81,7 @@ export async function render() {
             draw();
           },
         }, `#${c.name}`))),
-        nav(() => { step = 3; draw(); }));
+        nav(() => { step = 3; draw(); }, '다음', d.interests.length >= 1));
     } else {
       editor = avatarEditor(d.avatar, { onChange: (v) => { d.avatar = v; } });
       const ref = h('input', { class: 'input', value: d.referral, maxlength: 12, placeholder: '친구 추천코드 (선택)', autocapitalize: 'none' });
@@ -91,14 +91,15 @@ export async function render() {
           await completeOnboarding({ ...d, avatar: editor.value, referral: ref.value.trim().toLowerCase() });
           sessionStorageSet('ref', '');
           await loadMyProfile();
-          toast('가입 완료! 🎉 가입 선물 200P가 지급됐어요. 출석체크도 해 보세요!');
+          state.showProfileBonus = true;   // 홈에서 "프로필 입력하면 +100P" 팝업을 띄워요
+          toast('가입 완료! 🎉 가입 선물 200P가 지급됐어요.');
           go('/home', { replace: true });
         } catch (e) { toast(friendlyError(e)); finish.disabled = false; }
       } }, '가입 완료');
       add(body, h('h2', null, '나만의 아바타 만들기'), h('p', { class: 'muted', style: { margin: '6px 0 12px' } }, '가입할 때는 무료! 이후 변경은 포인트로 할 수 있어요.'),
         editor.el,
         h('div', { class: 'row gap', style: { margin: '12px 0' } }, h('button', { class: 'btn ghost grow', onclick: () => editor.randomize() }, icon('dice', 18), '랜덤 생성')),
-        h('div', { class: 'field' }, h('label', null, '추천코드 (선택)'), ref, h('span', { class: 'hint' }, '친구 코드를 입력하면 가입 선물 외에 500P를 더 받아요. (추천한 친구는 내 프로필이 완성되면 1000P)')),
+        h('div', { class: 'field' }, h('label', null, '추천코드 (선택)'), ref, h('span', { class: 'hint' }, '친구 코드를 입력하면 가입 선물 외에 500P를 더 받아요. (추천한 친구는 내가 프로필 추가 정보를 입력하거나 첫 광고를 올리면 1000P)')),
         h('div', { class: 'row gap' }, h('button', { class: 'btn ghost', onclick: () => { d.avatar = editor.value; step = 2; draw(); } }, '이전'), finish));
     }
   }

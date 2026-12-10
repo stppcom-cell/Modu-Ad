@@ -6,6 +6,7 @@ import { h, add, fill, icon, debounce, clear, svgEl, fmtNum } from '../lib/dom.j
 import { state, on } from '../state.js';
 import { getFeed, getHomeSections, logSearch, getPointStatus, getNotifications } from '../services/api.js';
 import { pointNudges, goalBar } from '../components/pointGoal.js';
+import { showProfileBonusPopup } from '../components/profileBonusPopup.js';
 import { postCard } from '../components/postCard.js';
 import { tabbar } from '../components/tabbar.js';
 import { pickRegion } from '../components/regionPicker.js';
@@ -173,6 +174,7 @@ export async function render({ query } = {}) {
   drawHead();
   reload();
   loadSections();
+  if (state.showProfileBonus) { state.showProfileBonus = false; setTimeout(showProfileBonusPopup, 400); }   // 가입 직후 1번
   if (state.profile) {   // 알림 개수 + 곧 사라지는 포인트/한도 안내 (서버 1번씩)
     getNotifications().then((d) => { state.unread = d?.unread || 0; drawHead(); }).catch(() => {});
     getPointStatus().then((st) => fill(nudgeEl, ...pointNudges(st))).catch(() => {});
