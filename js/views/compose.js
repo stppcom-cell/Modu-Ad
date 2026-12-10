@@ -1,7 +1,8 @@
-// 광고 등록(+버튼): 사진 최대 5장(자동 리사이즈/압축) · 제목 · 상세내용 · 위치(지명·주소 글) · 카테고리 · 열람 보상 별점
+// 광고 등록(+버튼): 사진 최대 5장(자동 리사이즈/압축) · 제목 · 상세내용 · 위치(지명·주소 글) · 카테고리
 // 글 1개를 올릴 때마다 포인트(기본 300P)가 들어요. 계산과 검사는 서버가 해요.
 import { h, add, fill, icon, toast, fmtNum } from '../lib/dom.js';
-import { state, TABS, categoryById } from '../state.js';
+import { state, categoryById } from '../state.js';
+import { goalBar } from '../components/pointGoal.js';
 import * as api from '../services/api.js';
 import { uploadImages, removeFiles } from '../services/storage.js';
 import { refreshPoints } from '../services/auth.js';
@@ -18,7 +19,7 @@ const MAX_PHOTOS = 5;
 export async function render() {
   await loadRegions();
   const d = {
-    tab: state.profile.member_type || 'personal', title: '', body: '', category: state.profile.interests?.[0] || null,
+    title: '', body: '', category: state.profile.interests?.[0] || null,
     region: state.profile.region_code, files: [], place: '',
   };
   const unlimited = !!state.profile.is_admin;   // 관리자: 포인트 없이 무제한 (서버가 한 번 더 확인)
@@ -26,7 +27,6 @@ export async function render() {
 
   const root = h('main', { class: 'page no-nav compose' });
   const costBox = h('div');
-  const tabsEl = h('div', { class: 'chips wrap' });
   const titleIn = h('input', { class: 'input', maxlength: TITLE_MAX, placeholder: '제목을 입력하세요', 'aria-label': '제목' });
   const ta = h('textarea', { class: 'textarea', placeholder: '자세한 내용을 적어 주세요', maxlength: BODY_MAX, 'aria-label': '상세 내용' });
   const count = h('span', { class: 'hint' }, `0 / ${BODY_MAX}`);
@@ -61,10 +61,6 @@ export async function render() {
       d.files.length < MAX_PHOTOS ? h('button', { class: 'add-photo', 'aria-label': '사진 추가', onclick: () => fileInput.click() }, icon('plus', 28)) : ''));
   }
 
-  function drawTabs() {
-    fill(tabsEl, ...TABS.map((t) => h('button', { class: `chip outline ${d.tab === t.id ? 'sel' : ''}`, onclick: () => { d.tab = t.id; drawTabs(); } }, t.label)));
-  }
-
   function drawOptions() {
     const cat = categoryById(d.category);
     fill(optBox,
@@ -81,7 +77,7 @@ export async function render() {
   function drawCostBox() {
     const pts = state.profile.points || 0;
     const enough = unlimited || pts >= cost;
-    fill(costBox, h('div', { class: `quota-box ${enough ? 'ok' : ''}` },
+    fill(costBox, goalBar(pts, cost, { unlimited }), h('div', { class: `quota-box ${enough ? 'ok' : ''}` },
       unlimited ? '관리자 계정: 포인트 없이 무제한으로 올릴 수 있어요.'
       : enough
         ? `광고 1개를 올릴 때마다 ${fmtNum(cost)}P가 사용돼요. (보유 ${fmtNum(pts)}P)`
@@ -100,7 +96,7 @@ export async function render() {
       if (d.files.length) paths = await uploadImages(d.files.map((x) => x.file), (i, n) => { submit.textContent = `사진 ${i}/${n}…`; });
       try {
         await api.createPost({
-          tab: d.tab, content: joinPost(title, d.body), category: d.category, region: d.region, imagePaths: paths,
+          content: joinPost(title, d.body), category: d.category, region: d.region, imagePaths: paths,
           placeName: d.place.trim() || null, lat: null, lng: null,
         });
       } catch (e) {
@@ -118,7 +114,7 @@ export async function render() {
     }
   });
 
-  drawTabs(); drawPhotos(); drawOptions(); drawCostBox();
+  drawPhotos(); drawOptions(); drawCostBox();
   refreshPoints().then(drawCostBox).catch(() => {});   // 최신 포인트로 다시 확인
 
   add(root,
@@ -129,7 +125,6 @@ export async function render() {
       h('div', { class: 'block-title' }, '제목'), titleIn,
       h('div', { class: 'block-title' }, '상세 내용'), ta, h('div', { class: 'row between', style: { marginTop: '4px' } }, h('span', { class: 'hint' }, '사진은 올릴 때 자동으로 작게 줄여져요'), count),
       h('div', { class: 'block-title' }, '위치 (지명이나 주소)'), placeIn,
-      h('div', { class: 'block-title' }, '올릴 탭'), tabsEl,
       optBox,
       fileInput,
       h('p', { class: 'hint', style: { marginTop: '14px' } }, '올린 글은 신고가 쌓이면 자동으로 숨겨질 수 있어요. 불법·허위 광고는 금지예요.'),

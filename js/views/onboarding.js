@@ -1,6 +1,6 @@
-// 가입 마법사: ① 이름·닉네임 ② 회원유형 ③ 지역 ④ 관심분야 ⑤ 아바타(+추천코드)
+// 가입 마법사: ① 이름·닉네임 ② 지역 ③ 관심분야 ④ 아바타(+추천코드)
 import { h, add, fill, toast, icon } from '../lib/dom.js';
-import { state, MEMBER_TYPES } from '../state.js';
+import { state } from '../state.js';
 import { completeOnboarding, loadBasics } from '../services/api.js';
 import { loadMyProfile, signOut } from '../services/auth.js';
 import { pickRegion } from '../components/regionPicker.js';
@@ -19,7 +19,7 @@ export async function render() {
     try { await loadBasics(); } catch (e) { basicsError = e; }
   }
   const d = {
-    name: state.profile?.name || '', nickname: '', memberType: 'personal', region: null,
+    name: state.profile?.name || '', nickname: '', region: null,
     interests: [], avatar: randomAvatar(), referral: sessionStorageGet('ref') || '',
   };
   let step = 0;
@@ -27,7 +27,7 @@ export async function render() {
   const root = h('main', { class: 'page no-nav' });
 
   function steps() {
-    return h('div', { class: 'steps' }, [0, 1, 2, 3, 4].map((i) => h('i', { class: i <= step ? 'on' : '' })));
+    return h('div', { class: 'steps' }, [0, 1, 2, 3].map((i) => h('i', { class: i <= step ? 'on' : '' })));
   }
 
   function nav(next, nextText = '다음', valid = true) {
@@ -57,17 +57,12 @@ export async function render() {
         err,
         h('div', { class: 'row gap', style: { marginTop: '12px' } }, h('button', { class: 'btn ghost', onclick: async () => { await signOut(); go('/login', { replace: true }); } }, '취소'), next));
     } else if (step === 1) {
-      add(body, h('h2', null, '어떤 분이세요?'), h('p', { class: 'muted', style: { margin: '6px 0 18px' } }, '누구나 무엇이든 홍보할 수 있어요. 기본 탭만 정해 주세요.'),
-        MEMBER_TYPES.map((t) => h('button', { class: `type-card ${d.memberType === t.id ? 'sel' : ''}`, onclick: () => { d.memberType = t.id; draw(); } },
-          h('div', null, h('b', null, t.label), h('span', { class: 'muted small' }, t.desc)))),
-        nav(() => { step = 2; draw(); }));
-    } else if (step === 2) {
       const label = d.region ? regionFull(d.region) : '지역을 선택해 주세요';
       add(body, h('h2', null, '우리 동네는 어디예요?'), h('p', { class: 'muted', style: { margin: '6px 0 18px' } }, '내 지역의 글이 가장 먼저 보여요. 나중에 바꿀 수 있어요.'),
         h('button', { class: 'opt-row', onclick: async () => { const r = await pickRegion({ value: d.region, minLevel: 2, title: '내 지역 선택' }); if (r) { d.region = r; draw(); } } },
           icon('pin', 20), h('span', null, label), h('span', { class: 'val' }, icon('chevronRight', 18))),
-        nav(() => { step = 3; draw(); }, '다음', !!d.region));
-    } else if (step === 3) {
+        nav(() => { step = 2; draw(); }, '다음', !!d.region));
+    } else if (step === 2) {
       const noList = !state.categories.length;
       add(body, h('h2', null, '관심분야를 골라 주세요'), h('p', { class: 'muted', style: { margin: '6px 0 18px' } }, '최대 8개까지 선택할 수 있어요. 건너뛰어도 괜찮아요.'),
         noList ? h('div', { class: 'quota-box' },
@@ -86,7 +81,7 @@ export async function render() {
             draw();
           },
         }, `#${c.name}`))),
-        nav(() => { step = 4; draw(); }));
+        nav(() => { step = 3; draw(); }));
     } else {
       editor = avatarEditor(d.avatar, { onChange: (v) => { d.avatar = v; } });
       const ref = h('input', { class: 'input', value: d.referral, maxlength: 12, placeholder: '친구 추천코드 (선택)', autocapitalize: 'none' });
@@ -104,7 +99,7 @@ export async function render() {
         editor.el,
         h('div', { class: 'row gap', style: { margin: '12px 0' } }, h('button', { class: 'btn ghost grow', onclick: () => editor.randomize() }, icon('dice', 18), '랜덤 생성')),
         h('div', { class: 'field' }, h('label', null, '추천코드 (선택)'), ref, h('span', { class: 'hint' }, '친구 코드를 입력하면 가입 선물 외에 500P를 더 받아요. (추천한 친구는 내 프로필이 완성되면 1000P)')),
-        h('div', { class: 'row gap' }, h('button', { class: 'btn ghost', onclick: () => { d.avatar = editor.value; step = 3; draw(); } }, '이전'), finish));
+        h('div', { class: 'row gap' }, h('button', { class: 'btn ghost', onclick: () => { d.avatar = editor.value; step = 2; draw(); } }, '이전'), finish));
     }
   }
 

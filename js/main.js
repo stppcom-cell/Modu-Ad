@@ -23,6 +23,7 @@ route('/compose', () => import('./views/compose.js'));
 route('/rewards', () => import('./views/rewards.js'));
 route('/avatar', () => import('./views/avatar.js'));
 route('/me', () => import('./views/me.js'));
+route('/notifications', () => import('./views/notifications.js'));
 
 function setupScreen(msg) {
   hideSplash();

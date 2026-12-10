@@ -2,7 +2,7 @@ import { h, icon, fmtNum, toast } from '../lib/dom.js';
 import { avatarBadge } from './avatarView.js';
 import { photoImg } from '../services/storage.js';
 import { go } from '../router.js';
-import { state, categoryById, tabLabel } from '../state.js';
+import { state, categoryById } from '../state.js';
 import { toggleLike } from '../services/api.js';
 import { friendlyError } from '../lib/errors.js';
 import { splitPost } from '../lib/content.js';
@@ -10,8 +10,8 @@ import { splitPost } from '../lib/content.js';
 const AV_BG = ['#d9f3e8', '#d6f3ee', '#ffe9dc', '#cdeee0', '#fff3cf'];
 export const avBg = (id = '') => AV_BG[(id.charCodeAt(0) + id.charCodeAt(id.length - 1)) % AV_BG.length];
 
-/** 카드 왼쪽 위 배지: 카테고리가 있으면 카테고리, 없으면 탭(개인/소상공인/기업/소식) */
-export const badgeText = (p) => categoryById(p.category)?.name || tabLabel(p.tab) || '';
+/** 카드 왼쪽 위 배지: 카테고리 이름 */
+export const badgeText = (p) => categoryById(p.category)?.name || '';
 
 export function postCard(p, { onChanged } = {}) {
   const { title, body } = splitPost(p.preview);
