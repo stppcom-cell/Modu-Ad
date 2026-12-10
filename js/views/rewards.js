@@ -70,7 +70,7 @@ export async function render() {
   } }, icon('share', 18), '친구에게 공유하기');
 
   add(root, 
-    h('div', { class: 'topbar row gap' }, h('button', { class: 'icon-btn', 'aria-label': '홈으로', onclick: () => go('/home') }, icon('home', 24)), h('div', { class: 'title' }, '포인트')),
+    h('div', { class: 'topbar' }, h('div', { class: 'title' }, '포인트')),
     h('div', { class: 'hero-points' }, h('div', { class: 'muted' }, '내 포인트'), pointsEl,
       h('p', { class: 'small muted' }, `포인트로 광고를 올리고(1개 ${s.post_cost ?? 300}P) 끌어올릴 수(${s.bump_cost ?? 150}P) 있어요`)),
     h('div', { style: { padding: '0 16px' } }, goalEl, nudgeEl),

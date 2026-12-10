@@ -2,9 +2,10 @@ import { h, icon, svgEl } from '../lib/dom.js';
 import { appLogo } from '../lib/brand.js';
 import { go } from '../router.js';
 
-// 아래 메뉴: 포인트 · 마이 (홈·검색·광고하기 메뉴는 삭제. 홈은 로고/뒤로가기, 광고하기는 홈의 버튼으로)
+// 아래 메뉴: 홈 · 포인트 · 마이 (검색·광고하기 메뉴는 삭제. 광고하기는 홈의 버튼으로)
 
 const ITEMS = [
+  { id: 'home', label: '홈', icon: 'home', onclick: () => go('/home') },
   { id: 'rewards', label: '포인트', icon: 'gift', onclick: () => go('/rewards') },
   { id: 'me', label: '마이', icon: 'user', onclick: () => go('/me') },
 ];

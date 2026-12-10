@@ -67,7 +67,7 @@
 .tabbar {
   position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--app-w); z-index: 20;
   height: calc(var(--nav-h) + var(--safe-b)); padding-bottom: var(--safe-b);
-  background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(2, 1fr);
+  background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr);
   box-shadow: 0 -4px 18px rgba(16, 120, 90, 0.06);
 }
 .tabbar button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; color: #86a096; position: relative; }
@@ -153,3 +153,7 @@
 .feed-ins .hcard { margin: 2px 0; }
 .side-brand { cursor: pointer; }
 .topbar.row { display: flex; align-items: center; }
+.lucky-art { display: block; margin: 4px auto 0; width: 220px; max-width: 100%; height: auto; }
+.lucky-lines { margin: 2px 0 14px; display: grid; gap: 2px; }
+.lucky-lines .lucky-desc { margin: 0; }
+.lucky-card.is-lucky .lucky-amount { color: #d97706; text-shadow: 0 0 18px #ffd96688; }
