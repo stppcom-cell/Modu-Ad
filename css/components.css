@@ -1,0 +1,129 @@
+/* 버튼, 입력창, 칩, 시트, 토스트 등 공통 부품 */
+.btn {
+  border: 0; border-radius: 14px; padding: 13px 18px; font-weight: 700; font-size: 15px;
+  background: var(--blue-soft); color: var(--primary-dark); transition: transform .08s, opacity .2s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.primary { background: var(--primary); color: #fff; box-shadow: 0 6px 14px rgba(16, 163, 115, .28); }
+.btn.blue { background: var(--blue); color: #fff; }
+.btn.ghost { background: #fff; border: 1.5px solid #d3e6dd; color: #33564a; }
+.btn.danger { background: var(--danger); color: #fff; }
+.btn.block { width: 100%; }
+.btn.small { padding: 8px 12px; font-size: 13px; border-radius: 10px; }
+.icon-btn { background: none; border: 0; padding: 6px; border-radius: 50%; display: inline-grid; place-items: center; }
+.icon-btn:active { background: #0000000d; }
+
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+.field > label, .label { font-weight: 700; font-size: 13px; color: #44625a; }
+.input, .textarea, .select {
+  width: 100%; border: 1.5px solid #d8e8e0; border-radius: 12px; padding: 12px 14px; background: #fff; outline: none;
+}
+.input:focus, .textarea:focus, .select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #10a37326; }
+.textarea { min-height: 130px; resize: vertical; }
+.hint { font-size: 12px; color: var(--muted); }
+.error-text { font-size: 12px; color: var(--danger); }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 7px 13px; border-radius: 999px; border: 0;
+  font-weight: 700; font-size: 13px; background: #e6f1ec; color: #44625a; white-space: nowrap;
+}
+.chip.sel { background: var(--blue); color: #fff; }
+.chip.colored { color: #fff; }
+.chip.outline { background: #fff; border: 1.5px solid #d3e6dd; }
+.chip.outline.sel { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); }
+.chip.cat { background: #fff; border: 1.5px solid #d3e8df; color: #44625a; }
+.chip.cat.sel { background: var(--primary); border-color: var(--primary); color: #fff; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 10px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; padding: 0; }
+
+.card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); }
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 12px; font-weight: 800;
+  font-size: 13px; background: var(--primary-soft); color: var(--primary-dark);
+}
+.avatar-wrap { border-radius: 50%; overflow: hidden; display: inline-grid; place-items: center; flex: none; }
+
+/* 바텀시트 / 모달 */
+.overlay { position: fixed; inset: 0; background: rgba(20, 20, 40, .45); z-index: 40; display: flex; align-items: flex-end; justify-content: center; animation: fade .15s; }
+.sheet {
+  width: 100%; max-width: var(--app-w); max-height: 90vh; background: #fff; border-radius: 24px 24px 0 0; overflow: auto;
+  animation: up .2s ease-out; padding-bottom: var(--safe-b);
+}
+.sheet-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 6px; position: sticky; top: 0; background: #fff; z-index: 1; }
+.sheet-body { padding: 8px 16px 20px; }
+.confirm-msg { margin: 8px 0 18px; white-space: pre-line; }
+@keyframes up { from { transform: translateY(40px); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+@media (min-width: 700px) { .overlay { align-items: center; } .sheet { border-radius: 24px; max-height: 85vh; max-width: 620px; } }
+
+#toasts { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + var(--safe-b) + 18px); display: grid; gap: 8px; justify-items: center; z-index: 60; pointer-events: none; }
+.toast { background: #2b2f3d; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; box-shadow: 0 8px 20px #0003; animation: fade .2s; max-width: 90%; }
+.toast.out { opacity: 0; transition: opacity .3s; }
+
+/* 하단 탭바 (홈 · 검색 · 등록 · 포인트 · 마이) */
+.tabbar {
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--app-w); z-index: 20;
+  height: calc(var(--nav-h) + var(--safe-b)); padding-bottom: var(--safe-b);
+  background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr);
+  box-shadow: 0 -4px 18px rgba(16, 120, 90, 0.06);
+}
+.tabbar button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; color: #86a096; position: relative; }
+.tabbar button.active { color: var(--primary); }
+.tabbar .write { color: var(--primary); }
+.tabbar .write .plus-circle { width: 50px; height: 50px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; margin-top: -26px; box-shadow: 0 8px 18px rgba(16, 163, 115, .38); border: 4px solid #fff; }
+.tabbar .write span:last-child { margin-top: 1px; }
+
+/* 상단바 */
+.topbar { position: sticky; top: 0; z-index: 10; background: #ffffffF2; backdrop-filter: blur(8px); padding: calc(10px + var(--safe-t)) 16px 8px; }
+.topbar .title { font-weight: 800; font-size: 17px; }
+.subbar { display: flex; align-items: center; gap: 6px; padding: calc(10px + var(--safe-t)) 8px 10px; background: #fff; position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--line); }
+.subbar .title { flex: 1; text-align: center; font-weight: 800; font-size: 17px; }
+.subbar .side { min-width: 64px; }
+.subbar .side.right { text-align: right; padding-right: 8px; }
+
+.star-row { display: inline-flex; gap: 2px; }
+.star-row button { border: 0; background: none; padding: 2px; color: #cfddd7; }
+.star-row button.on { color: var(--gold); }
+.star-row svg { fill: currentColor; }
+
+/* 앱 로고 */
+.app-logo { display: inline-grid; place-items: center; background: linear-gradient(135deg, #2bbf90, #0a8660); box-shadow: 0 10px 26px rgba(16, 163, 115, .32); flex: none; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; font-size: 19px; color: var(--primary-dark); letter-spacing: -.5px; }
+.brand .app-logo { box-shadow: none; }
+
+/* 당첨 팝업 */
+.lucky-overlay { position: fixed; inset: 0; z-index: 70; background: rgba(12, 22, 60, .55); display: grid; place-items: center; padding: 24px; animation: fade .2s; }
+.lucky-card { position: relative; width: min(340px, 100%); background: #fff; border-radius: 28px; padding: 26px 22px 20px; text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, .3); animation: pop .45s cubic-bezier(.2, 1.4, .4, 1); overflow: hidden; }
+.lucky-face { width: 150px; height: 150px; margin: 0 auto 6px; position: relative; animation: bounce 1.1s ease-in-out infinite; }
+.lucky-face .avatar-wrap { box-shadow: 0 0 0 6px #fff, 0 0 0 10px #ffd966; }
+.lucky-title { font-size: 24px; font-weight: 900; color: var(--primary-dark); margin-top: 8px; }
+.lucky-amount { font-size: 40px; font-weight: 900; color: #e08a00; margin: 2px 0; }
+.lucky-desc { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+.confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -12px; font-style: normal; font-size: 20px; animation: fall 2.4s linear infinite; }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } }
+@keyframes bounce { 50% { transform: translateY(-8px) rotate(-3deg); } }
+@keyframes fall { to { transform: translateY(420px) rotate(360deg); opacity: .2; } }
+
+/* 출석체크 카드 */
+.attend { display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, #e4f7ef, #f2fbf7); border: 1.5px solid #b5e6d2; border-radius: 18px; padding: 12px 14px; }
+.attend-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.attend-text b { font-size: 15px; color: var(--primary-dark); }
+.attend-text span { font-size: 12.5px; color: #3f6b5c; }
+.attend .btn { white-space: nowrap; }
+
+/* 로그인 화면 큰 아이콘 */
+.brand-img { width: 132px; height: 132px; border-radius: 30px; box-shadow: 0 14px 30px rgba(16, 120, 90, .28); display: block; }
+
+.btn.white { background: #fff; color: var(--primary-dark); }
+
+/* 별점: 선택한 단계까지 노랗게 채워져요 (옵션 줄의 파란 아이콘 색이 덮어쓰지 못하게 inherit) */
+.star-row .icon { color: inherit; }
+.star-row button { color: #cfddd7; transition: transform .12s, color .12s; }
+.star-row button.on { color: var(--gold); }
+.star-row button:active { transform: scale(1.25); }
+.star-row svg { fill: currentColor; stroke: currentColor; }
+.star-label { font-weight: 800; color: #a86a00; font-size: 13px; margin-left: 6px; }
