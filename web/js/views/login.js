@@ -30,7 +30,7 @@ export async function render() {
     h('div', null, h('h1', { class: 'brand-name' }, '참말로유'),
       h('p', { class: 'tag' }, '누구나 ', h('b', null, '무료광고'), '! 우리 동네를 알려보세요')),
     h('div', { class: 'perks' },
-      h('div', null, '🎁 가입하면 100P 선물'),
+      h('div', null, '🎁 가입하면 200P 선물'),
       h('div', null, '📍 우리 동네 맞춤 노출'),
       h('div', null, '🧸 나만의 아바타'),
       h('div', null, '📅 출석체크 포인트')),

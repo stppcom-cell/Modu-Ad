@@ -39,17 +39,11 @@ export function postCard(p, { onChanged } = {}) {
   });
 
   const badge = h('span', { class: 'tag-badge' }, badgeText(p));
-  const rewardP = p.reward_level > 0 ? p.reward_level * (state.settings.view_reward_unit || 10) : 0;
-  // 사진 위에 크게: "누르면 +30P" (사진이 없는 글은 아래 줄에 작게)
-  const rewardOnPhoto = rewardP ? h('span', { class: 'reward-chip' }, icon('gift', 14), h('span', { class: 'lbl' }, '눌러서 '), `+${rewardP}P`) : null;
-  const reward = rewardP && !photos.length ? h('span', { class: 'badge reward', title: '이 글을 열람하면 받는 포인트' }, `+${rewardP}P`) : null;
-
   return h('article', { class: `card post-card ${photos.length ? '' : 'nophoto'}`, onclick: () => go(`/post/${p.id}`), tabindex: 0 },
     photos.length
       ? h('div', { class: 'cover' },
         photoImg(photos[0], { thumb: true }),
         badge,
-        rewardOnPhoto,
         photos.length > 1 ? h('span', { class: 'count' }, `1/${photos.length}`) : null)
       : null,
     h('div', { class: 'info' },
@@ -59,7 +53,6 @@ export function postCard(p, { onChanged } = {}) {
         h('div', { class: 'by' },
           avatarBadge(p.avatar, 24, avBg(p.author_id)),
           h('span', { class: 't' }, h('b', null, p.nickname || '이웃'), ` · ${p.region_name || ''}`)),
-        reward,
         likeBtn,
         h('span', { class: 'stat' }, icon('comment', 16), fmtNum(p.comment_count)))));
 }

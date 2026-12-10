@@ -40,33 +40,41 @@ export async function render({ params }) {
       post.view_count += 1; viewEl.lastChild.textContent = `조회 ${fmtNum(post.view_count)}`;
     }).catch(() => {});
 
-    // 열람 보상: "보상 받기" 버튼을 눌러야만 지급 (한 사람이 한 글에 1번)
-    const isAdmin = !!state.profile?.is_admin;
-    const rewardPts = (post.reward_level || 0) * (state.settings.view_reward_unit || 10);
+    // 글 열람 포인트 버튼: 글당 1번, 열고 몇 초 뒤부터 활성, 하루 한도 (지급·검사는 모두 서버)
     const rewardBox = h('div', { class: 'reward-note' });
-    let claimed = false;
+    const RW = { claimed: false, reward: state.settings.view_click_reward || 4, today: 0, cap: state.settings.view_click_daily_cap || 20, delay: state.settings.view_click_delay_sec || 3 };
+    let waitLeft = RW.delay + 1;   // 서버 기준(3초)보다 1초 여유
+    let timer = null;
     function drawReward() {
-      if (!(post.reward_level > 0)) { rewardBox.classList.add('hidden'); return; }
-      if (post.is_mine) { fill(rewardBox, `🎁 열람 보상 +${rewardPts}P (내 글은 받을 수 없어요)`); return; }
-      if (claimed) { fill(rewardBox, `✅ 열람 보상 +${rewardPts}P 를 이미 받았어요`); return; }
-      const btn = h('button', { class: 'btn primary small' }, `🎁 보상 받기 +${rewardPts}P`);
+      if (post.is_mine) { rewardBox.classList.add('hidden'); return; }
+      rewardBox.classList.remove('hidden');
+      if (RW.claimed) { fill(rewardBox, `✅ 이 글의 열람 포인트 +${RW.reward}P 를 받았어요`); return; }
+      if (RW.today + RW.reward > RW.cap) { fill(rewardBox, `오늘 받을 수 있는 열람 포인트(${RW.cap}P)를 모두 받았어요. 내일 또 만나요!`); return; }
+      const btn = h('button', { class: 'btn primary small', disabled: waitLeft > 0 }, waitLeft > 0 ? `🎁 ${waitLeft}초 뒤 받을 수 있어요` : `🎁 포인트 받기 +${RW.reward}P`);
       btn.addEventListener('click', async () => {
         if (needLogin()) return;
         btn.disabled = true;
         try {
-          const got = await api.claimViewReward(post.id);
-          claimed = true;
-          toast(`열람 보상 +${got}P 🎉`); await refreshPoints();
+          RW.reward = await api.claimViewReward(post.id);
+          RW.claimed = true; RW.today += RW.reward;
+          toast(`열람 포인트 +${RW.reward}P 🎉`); await refreshPoints();
         } catch (e) {
-          if (String(e?.message || e).includes('already_claimed')) { claimed = true; toast('이미 보상을 받은 글이에요'); }
-          else toast(String(e?.message || e).includes('daily_cap') ? '오늘 받을 수 있는 보상을 모두 받았어요' : friendlyError(e));
+          const m = String(e?.message || e);
+          if (m.includes('already_claimed')) { RW.claimed = true; toast('이미 포인트를 받은 글이에요'); }
+          else if (m.includes('daily_cap')) { RW.today = RW.cap; toast('오늘 받을 수 있는 열람 포인트를 모두 받았어요'); }
+          else if (m.includes('too_early')) { waitLeft = 2; toast('잠시 뒤에 다시 눌러 주세요'); }
+          else toast(friendlyError(e));
         }
         drawReward();
       });
-      fill(rewardBox, h('span', null, `🎁 열람 보상 +${rewardPts}P `), btn);
+      fill(rewardBox, h('span', null, `다른 사람의 글 읽고 `), btn, h('small', { class: 'rw-sub' }, ` 오늘 ${RW.today}/${RW.cap}P`));
     }
-    drawReward();
-    if (state.session && !post.is_mine && post.reward_level > 0) api.hasClaimedReward(post.id).then((v) => { if (v) { claimed = true; drawReward(); } }).catch(() => {});
+    if (!post.is_mine) {
+      drawReward();
+      cleanups.push(() => clearInterval(timer));
+      timer = setInterval(() => { if (waitLeft > 0) { waitLeft -= 1; drawReward(); } else { clearInterval(timer); } }, 1000);
+      if (state.session) api.getViewRewardStatus(post.id).then((st) => { if (st) { Object.assign(RW, { claimed: st.claimed, today: st.today, reward: st.reward, cap: st.cap, delay: st.delay }); drawReward(); } }).catch(() => {});
+    } else rewardBox.classList.add('hidden');
 
     const likeBtn = h('button', { class: post.liked ? 'liked' : '', 'aria-label': '좋아요' }, icon('heart', 20), h('span', null, fmtNum(post.like_count)));
     likeBtn.addEventListener('click', async () => {

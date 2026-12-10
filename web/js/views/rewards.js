@@ -12,7 +12,7 @@ import { kstToday, currentStreak, luckyText } from '../lib/points.js';
 
 const REASON = {
   login_bonus: '출석체크', referral_referrer: '친구 추천 보상', referral_welcome: '추천 가입 보상',
-  view_reward: '글 열람 보상', view_reward_paid: '내 글 열람 보상 지급', avatar_change: '아바타 변경', extra_post: '광고 등록',
+  view_reward: '글 열람 보상', view_click: '글 열람 포인트', profile_bonus: '프로필 완성 보너스', bump_cost: '끌어올리기', avatar_change: '아바타 변경', extra_post: '광고 등록',
   signup_bonus: '가입 축하 포인트', login_streak: '연속 출석 보너스', login_lucky: '🎲 출석 당첨 보너스', post_cost: '광고 등록', admin_grant: '🎁 관리자 지급',
 };
 
@@ -35,14 +35,17 @@ export async function render() {
       h('div', { class: 'grow' }, title, sub || null),
       action || h('span', { class: 'pts' }, pts));
     fill(tasks,
-      row(claimed, `출석체크 +${s.login_bonus || 10}P`, '', h('span', { class: 'pts' }, claimed ? '완료 ✓' : '버튼을 눌러요 ☝️')),
-      row(cyc === days && claimed, `${days}일 연속 출석 보너스`, `+${s.streak_bonus || 50}P`, null,
+      row(true, `가입 선물 +${s.signup_bonus || 200}P`, '', h('span', { class: 'pts' }, '가입 때 1번')),
+      row((state.profile.interests || []).length > 0, `프로필 완성 +${s.profile_bonus || 100}P`, '', h('span', { class: 'pts' }, (state.profile.interests || []).length ? '완료 ✓' : '관심분야를 골라요'),
+        h('small', null, '마이 → 프로필 수정에서 관심분야를 1개 이상 고르면 1번 지급')),
+      row(claimed, `출석체크 +${s.login_bonus || 50}P`, '', h('span', { class: 'pts' }, claimed ? '완료 ✓' : '버튼을 눌러요 ☝️')),
+      row(cyc === days && claimed, `${days}일 연속 출석 보너스`, `+${s.streak_bonus || 60}P`, null,
         h('div', { class: 'streak' }, Array.from({ length: days }, (_, i) => h('i', { class: i + 1 <= cyc ? 'on' : (i + 1 === days ? 'gift' : '') }, i + 1 === days ? '🎁' : String(i + 1))))),
       row(false, '🎲 출석체크 랜덤 보너스', '', h('span', { class: 'pts' }, '30P · 100P'),
         h('small', null, '출석체크할 때 작은 확률로 30P, 아주 드물게 100P!')),
-      row(false, '다른 사람의 글 열람하기', '글별 +α', null, h('small', null, `글마다 1번, 하루 최대 ${s.daily_view_reward_cap || 10}개`)),
-      row(false, '친구 추천하기', `+${s.referral_referrer_bonus || 1000}P`, null, h('small', null, `추천한 나 ${s.referral_referrer_bonus || 1000}P · 추천코드로 가입한 친구 ${s.referral_new_bonus || 500}P`)),
-      row(false, `광고 1개 등록 시 ${s.post_cost ?? 100}P 사용`, ''));
+      row(false, '다른 사람의 글 열람하기', `+${s.view_click_reward || 4}P`, null, h('small', null, `글 안의 "포인트 받기" 버튼 · 글마다 1번 · 하루 최대 ${s.view_click_daily_cap || 20}P`)),
+      row(false, '친구 추천하기', `+${s.referral_referrer_bonus || 1000}P`, null, h('small', null, `친구가 프로필을 완성하거나 첫 광고를 올리면 나 ${s.referral_referrer_bonus || 1000}P · 추천코드로 가입한 친구 ${s.referral_new_bonus || 500}P`)),
+      row(false, `광고 1개 등록 시 ${s.post_cost ?? 300}P 사용`, '', null, h('small', null, '등록·끌어올리기 때 맨 위에 노출 · 이미 올린 글 수정은 무료')));
   }
 
   function drawAll() {

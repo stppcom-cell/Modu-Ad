@@ -211,7 +211,6 @@
 }
 
 /* 카드 사진 위 보상 표시 */
-.post-card .cover .reward-chip { position: absolute; right: 10px; top: 10px; display: inline-flex; align-items: center; gap: 4px; background: #ffd34d; color: #5a3b00; font-weight: 900; font-size: 13px; padding: 5px 11px; border-radius: 999px; box-shadow: 0 3px 10px #0004; }
 .post-card .cover img.img-failed { object-fit: contain; }
 /* 별점 색: 옵션 줄 아이콘 색(.opt-row .icon)보다 우선 */
 .opt-row .star-row .icon { color: inherit; }
@@ -256,8 +255,6 @@
 .post-card .foot .by { flex: 1 1 100%; }
 .post-card .cover .tag-badge { left: 6px; top: 6px; font-size: 11px; padding: 2px 8px; }
 .post-card .cover .count { display: none; }
-.post-card .cover .reward-chip { top: auto; right: auto; left: 6px; bottom: 6px; font-size: 11px; padding: 3px 8px; }
-.reward-chip .lbl { display: none; }
 .post-skel { height: 132px; }
 
 @media (min-width: 768px) {
@@ -269,9 +266,7 @@
   .post-card .foot { flex-wrap: nowrap; margin-top: 10px; }
   .post-card .foot .by { flex: 1; }
   .post-card .cover .tag-badge { left: 10px; top: 10px; font-size: 12px; padding: 3px 10px; }
-  .post-card .cover .reward-chip { top: 10px; right: 10px; left: auto; bottom: auto; font-size: 13px; padding: 5px 11px; }
-  .reward-chip .lbl { display: inline; }
-  .post-skel { height: 250px; }
+      .post-skel { height: 250px; }
   .hero-banner { margin: 14px 20px 0; padding: 24px 28px; }
   .hb-text h2 { font-size: 38px; }
   .hb-art svg { width: 190px; }
@@ -376,8 +371,7 @@
   .post-card .foot { flex-wrap: nowrap; margin-top: 4px; padding-top: 0; gap: 8px; font-size: 12px; }
   .post-card .foot .by { flex: 1; }
   .post-card .cover .tag-badge { left: 8px; top: 8px; }
-  .post-card .cover .reward-chip { top: 8px; right: 8px; left: auto; bottom: auto; font-size: 12px; padding: 3px 9px; }
-  .mid-block { margin: 2px -12px; }
+    .mid-block { margin: 2px -12px; }
 }
 /* ===== 전체 글자체: 귀여운 둥근 글꼴(Jua) ===== */
 body, button, input, textarea, select { font-family: var(--display); }
@@ -534,3 +528,6 @@ b, strong, h1, h2, h3, h4 { font-weight: 400; }
   .cat-item .nm { font-size: 13px; }
 }
 @media (max-width: 380px) { .cat-item .nm { font-size: 10.5px; } .cat-item .ico { width: 40px; height: 40px; } }
+
+.reward-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reward-note .rw-sub { color: #8a5a00; font-weight: 700; }

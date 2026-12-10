@@ -10,7 +10,7 @@ export function attendanceCard(onDone) {
   let busy = false;
   function draw() {
     const done = state.profile.last_login_bonus === kstToday();
-    const base = state.settings.login_bonus || 10;
+    const base = state.settings.login_bonus || 50;
     fill(el,
       h('div', { class: 'attend-text' },
         h('b', null, done ? '오늘 출석체크 완료! ✅' : '📅 오늘의 출석체크'),

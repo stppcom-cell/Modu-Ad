@@ -38,7 +38,7 @@ export const getQuota = () => rpc('get_post_quota');
 export const createPost = (p) => rpc('create_post', {
   p_tab: p.tab, p_content: p.content, p_category: p.category ?? null, p_region_code: p.region ?? null,
   p_image_paths: p.imagePaths || [], p_place_name: p.placeName ?? null, p_lat: p.lat ?? null, p_lng: p.lng ?? null,
-  p_reward_level: p.rewardLevel,
+  p_reward_level: 0,   // 별 제도 폐지(서버는 값을 무시하고 0 저장)
 });
 
 // 글 수정: 내용 칸만 보냄 (RLS: 내 글만 수정 가능)
@@ -69,7 +69,7 @@ export async function listMyPosts() {
 export const toggleLike = (postId) => rpc('toggle_like', { p_post_id: postId });
 export const viewPost = (postId) => rpc('view_post', { p_post_id: postId });
 export const claimViewReward = (postId) => rpc('claim_view_reward', { p_post_id: postId });
-export const hasClaimedReward = (postId) => rpc('has_claimed_view_reward', { p_post_id: postId });
+export const getViewRewardStatus = (postId) => rpc('get_view_reward_status', { p_post_id: postId });
 
 export async function addComment(postId, content) {
   const { error } = await sb().from('comments').insert({ post_id: postId, author_id: state.profile.id, content });
