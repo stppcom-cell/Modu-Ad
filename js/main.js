@@ -65,6 +65,10 @@ async function boot() {
     return setupScreen('web/js/config.js 파일이 없어요. 먼저 설정 파일을 만들어 주세요.');
   }
   if (!CONFIG?.SUPABASE_URL || CONFIG.SUPABASE_URL.includes('xxxx')) return setupScreen('Supabase 주소/키가 아직 입력되지 않았어요.');
+  // 주소는 https://○○○.supabase.co 모양, 키는 긴 글자여야 해요 (샘플 글자가 남아 있으면 여기서 알려줘요)
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(CONFIG.SUPABASE_URL.trim()) || !CONFIG.SUPABASE_ANON_KEY || CONFIG.SUPABASE_ANON_KEY.length < 30 || /여기에/.test(CONFIG.SUPABASE_ANON_KEY)) {
+    return setupScreen('config.js 의 Supabase 주소 또는 키가 올바르지 않아요. "여기에_..." 글자를 실제 값으로 바꿔 주세요.');
+  }
   state.config = CONFIG;
 
   try {
