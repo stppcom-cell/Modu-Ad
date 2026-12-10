@@ -19,17 +19,17 @@ begin
   perform set_config('request.jwt.claim.sub', B::text, true); set local role authenticated;
   perform complete_onboarding('비','비님','personal','BS-01-02',array['biz'],av,code);
   reset role;
-  select points into pts from profiles where id=A; insert into results values ('가입 100P + 친구 추천 1000P (추천인)', pts=1100);
-  select points into pts from profiles where id=B; insert into results values ('가입 100P + 친구 추천 500P (가입자)', pts=600);
+  select points into pts from profiles where id=A; insert into results values ('가입 200 + 프로필완성 100 + 추천인 보상 1000 (추천인)', pts=1300);
+  select points into pts from profiles where id=B; insert into results values ('가입 200 + 프로필완성 100 + 추천가입 500 (가입자)', pts=800);
 
-  -- A 가 글 작성 (매번 100P)
+  -- A 가 글 작성 (매번 300P)
   perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
   pid := create_post('business','오늘 오픈한 카페예요','biz','BS-01-01',array[A::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.webp'],'카페',35.16,129.16,3);
   reset role; insert into results values ('A가 글을 올릴 수 있다', pid is not null);
-  select points into pts from profiles where id=A; insert into results values ('글 1개 등록 = 100P 차감', pts=1000);
+  select points into pts from profiles where id=A; insert into results values ('글 1개 등록 = 300P 차감', pts=1000);
   perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
   perform create_post('business','두번째 글','biz',null,'{}',null,null,null,2);
-  reset role; select points into pts from profiles where id=A; insert into results values ('두번째 글도 100P 차감', pts=900);
+  reset role; select points into pts from profiles where id=A; insert into results values ('두번째 글도 300P 차감', pts=700);
 
   -- ★ 남의 글 수정/삭제 시도 (B 가 A 의 글을)
   perform set_config('request.jwt.claim.sub', B::text, true); set local role authenticated;
@@ -87,9 +87,7 @@ begin
   begin set local role authenticated; perform set_config('request.jwt.claim.sub', A::text, true);
     perform create_post('personal','남의 사진 경로','biz',null,array[B::text||'/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.webp'],null,null,null,1); reset role; insert into results values ('남의 폴더 사진을 내 글에 붙일 수 없다', false);
   exception when others then reset role; insert into results values ('남의 폴더 사진을 내 글에 붙일 수 없다', sqlerrm like '%invalid_image_path%'); end;
-  begin set local role authenticated; perform set_config('request.jwt.claim.sub', A::text, true);
-    perform create_post('personal','별점 9','biz',null,'{}',null,null,null,9); reset role; insert into results values ('열람 보상 별점은 0~5만 가능', false);
-  exception when others then reset role; insert into results values ('열람 보상 별점은 0~5만 가능', sqlerrm like '%invalid_reward_level%'); end;
+  insert into results values ('별(열람 보상 단계) 제도 폐지: 별점을 보내도 0으로 저장', (select reward_level from posts where id=pid)=0);
   begin set local role authenticated; perform set_config('request.jwt.claim.sub', A::text, true);
     perform create_post('personal','사진 6장','biz',null,array['a','b','c','d','e','f'],null,null,null,1); reset role; insert into results values ('사진은 5장까지만', false);
   exception when others then reset role; insert into results values ('사진은 5장까지만', sqlerrm like '%too_many_images%'); end;
@@ -97,34 +95,42 @@ begin
     perform change_avatar('{"hair":99}'::jsonb); reset role; insert into results values ('잘못된 아바타 값은 거부', false);
   exception when others then reset role; insert into results values ('잘못된 아바타 값은 거부', sqlerrm like '%invalid_avatar%'); end;
 
-  -- 열람 보상: 중복 방지 + 글쓴이 포인트에서 차감
+  -- 열람 포인트 버튼: 글당 1번, +4P, 3초 뒤 활성, 다른 회원 포인트는 안 깎임
   select points into pts from profiles where id=A;
   set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
   n := view_post(pid); reset role; insert into results values ('글을 열기만 하면 보상 없음(버튼을 눌러야 함)', n=0 and (select points from profiles where id=A)=pts);
+  declare bp0 int; begin
+  select points into bp0 from profiles where id=B;
+  begin set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
+    perform claim_view_reward(pid); reset role; insert into results values ('글 연 직후(3초 전)에는 보상 버튼 불가', false);
+  exception when others then reset role; insert into results values ('글 연 직후(3초 전)에는 보상 버튼 불가', sqlerrm like '%too_early%'); end;
+  update post_views set seen_at = now() - interval '10 seconds' where user_id=B and post_id=pid;
   set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
-  n := claim_view_reward(pid); reset role; insert into results values ('보상 받기 버튼을 누르면 보상(별 3개=30P)', n=30);
+  n := claim_view_reward(pid); reset role; insert into results values ('3초 뒤 보상 버튼 = +4P', n=4 and (select points from profiles where id=B)=bp0+4);
+  end;
   begin set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
     perform claim_view_reward(pid); reset role; insert into results values ('같은 글에 보상 2번은 불가(어뷰징 방지)', false);
   exception when others then reset role; insert into results values ('같은 글에 보상 2번은 불가(어뷰징 방지)', sqlerrm like '%already_claimed%'); end;
   begin set local role anon; perform claim_view_reward(pid); reset role; insert into results values ('비회원은 보상 버튼 사용 불가', false);
   exception when others then reset role; insert into results values ('비회원은 보상 버튼 사용 불가', true); end;
-  insert into results values ('보상은 글쓴이 포인트에서 차감', (select points from profiles where id=A)=pts-30);
+  insert into results values ('보상은 글쓴이 포인트를 깎지 않는다(운영 지급)', (select points from profiles where id=A)=pts);
   set local role authenticated; perform set_config('request.jwt.claim.sub', A::text, true);
   begin perform claim_view_reward(pid); reset role; insert into results values ('내 글은 보상 받을 수 없음', false);
   exception when others then reset role; insert into results values ('내 글은 보상 받을 수 없음', sqlerrm like '%own_post%'); end;
+  insert into results values ('열람 정책 상태 조회(받음·오늘 합계·정책값)', (select (get_view_reward_status(pid)->>'claimed')::boolean from (select 1) q) is not null);
 
-  -- 로그인 보너스 (하루 1번 10P) + 연속 7일 +50P + 랜덤 당첨
+  -- 로그인 보너스 (하루 1번 50P) + 연속 7일 +60P + 랜덤 당첨
   update app_settings set value='100000000' where key='lucky_big_odds';
   update app_settings set value='100000000' where key='lucky_small_odds';   -- 사실상 당첨 없음
   set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
   r := claim_login_bonus(); reset role;
-  insert into results values ('로그인 보너스 첫 수령 +10P (연속 1일)', (r->>'claimed')::boolean and (r->>'total')::int=10 and (r->>'streak')::int=1);
+  insert into results values ('로그인 보너스 첫 수령 +50P (연속 1일)', (r->>'claimed')::boolean and (r->>'total')::int=50 and (r->>'streak')::int=1);
   set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
   r := claim_login_bonus(); reset role; insert into results values ('같은 날 두 번째는 0P', not (r->>'claimed')::boolean and (r->>'total')::int=0);
   update profiles set last_login_bonus = kst_today()-1, login_streak = 6 where id=B;
   set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
   r := claim_login_bonus(); reset role;
-  insert into results values ('7일 연속 로그인 = 10P + 추가 50P', (r->>'total')::int=60 and (r->>'streak_bonus')::int=50 and (r->>'streak')::int=7);
+  insert into results values ('7일 연속 로그인 = 50P + 추가 60P', (r->>'total')::int=110 and (r->>'streak_bonus')::int=60 and (r->>'streak')::int=7);
   update profiles set last_login_bonus = kst_today()-3, login_streak = 5 where id=B;
   set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
   r := claim_login_bonus(); reset role;
@@ -134,7 +140,7 @@ begin
   select points into pts from profiles where id=B;
   set local role authenticated; perform set_config('request.jwt.claim.sub', B::text, true);
   r := claim_login_bonus(); reset role;
-  insert into results values ('랜덤 당첨 시 +30P 지급 (10 + 30)', (r->>'lucky')::int=30 and (r->>'total')::int=40 and (select points from profiles where id=B)=pts+40);
+  insert into results values ('랜덤 당첨 시 +30P 지급 (50 + 30)', (r->>'lucky')::int=30 and (r->>'total')::int=80 and (select points from profiles where id=B)=pts+80);
   update app_settings set value='55' where key='lucky_small_odds'; update app_settings set value='500' where key='lucky_big_odds';
   insert into results values ('내역에 가입/로그인/당첨 기록', exists(select 1 from point_ledger where user_id=B and reason='login_lucky') and exists(select 1 from point_ledger where user_id=B and reason='signup_bonus'));
 
@@ -142,10 +148,10 @@ begin
   insert into auth.users(id, raw_user_meta_data) values (C,'{"name":"씨"}');
   perform set_config('request.jwt.claim.sub', C::text, true); set local role authenticated;
   perform complete_onboarding('씨','씨님','personal','BS-01-01',array['biz'],av,null); reset role;
-  select points into pts from profiles where id=C; insert into results values ('가입만 해도 100P 지급', pts=100);
+  select points into pts from profiles where id=C; insert into results values ('가입 200 + 프로필완성 100 = 300P 지급', pts=300);
   set local role authenticated; perform set_config('request.jwt.claim.sub', C::text, true);
   perform create_post('personal','첫 글','biz',null,'{}',null,null,null,0); reset role;
-  select points into pts from profiles where id=C; insert into results values ('가입 포인트 100P 로 글 1개 등록 → 0P', pts=0);
+  select points into pts from profiles where id=C; insert into results values ('가입 포인트 300P 로 글 1개 등록(300P) → 0P', pts=0);
   begin set local role authenticated; perform set_config('request.jwt.claim.sub', C::text, true);
     perform create_post('personal','포인트 없음','biz',null,'{}',null,null,null,0); reset role; insert into results values ('포인트가 모자라면 글 등록 불가', false);
   exception when others then reset role; insert into results values ('포인트가 모자라면 글 등록 불가', sqlerrm like '%not_enough_points%'); end;
@@ -180,7 +186,7 @@ begin
   select points into pts from profiles where id='44444444-4444-4444-4444-444444444444';
   insert into results values ('관리자는 포인트 0이어도 글을 12개 올릴 수 있다(무제한, 시/도 전체 노출)', pts=0 and (select count(*) from posts where author_id='44444444-4444-4444-4444-444444444444')=12);
   -- 일반 회원이 어느 단계 지역이든 글쓰기 (시/도 전체, 구 전체)
-  update profiles set points = 500 where id=A;
+  update profiles set points = 1000 where id=A;
   perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
   perform create_post('business','시전체','biz','BS',null,null,null,null,0);
   perform create_post('business','구전체','biz','BS-01',null,null,null,null,0);
@@ -250,6 +256,15 @@ begin
     apid := create_post('business','관리자 보상글','biz','BS',null,null,null,null,2); reset role;
     select points into bp from profiles where id=B;
     perform set_config('request.jwt.claim.sub', B::text, true); set local role authenticated;
+    perform view_post(apid); reset role;
+    update post_views set seen_at = now() - interval '10 seconds' where user_id=B and post_id=apid;
+    -- 하루 한도: 한도를 4P로 낮추면 오늘 이미 4P를 받았으므로 거부
+    update app_settings set value='4' where key='view_click_daily_cap';
+    begin perform set_config('request.jwt.claim.sub', B::text, true); set local role authenticated;
+      perform claim_view_reward(apid); reset role; insert into results values ('하루 한도를 넘으면 보상 불가', false);
+    exception when others then reset role; insert into results values ('하루 한도를 넘으면 보상 불가', sqlerrm like '%daily_cap%'); end;
+    update app_settings set value='20' where key='view_click_daily_cap';
+    perform set_config('request.jwt.claim.sub', B::text, true); set local role authenticated;
     n := claim_view_reward(apid); reset role;
     select points into ap from profiles where id='44444444-4444-4444-4444-444444444444';
     insert into results values ('관리자 글 열람: 읽은 사람은 보상을 받는다', n > 0 and (select points from profiles where id=B) = bp + n);
@@ -297,6 +312,36 @@ begin
     perform set_config('request.jwt.claim.sub', A::text, true); set local role authenticated;
     hs := get_home_sections(); reset role;
     insert into results values ('홈 섹션: 로그인하면 내 주변(지역) 정보 포함', hs->'nearby' ? 'count');
+  end;
+
+  -- ===== 017: 추천인 보상 시점 / 프로필완성 / 확장 구조 =====
+  declare D uuid := '55555555-5555-5555-5555-555555555555'; E uuid := '66666666-6666-6666-6666-666666666666'; F uuid := '77777777-7777-7777-7777-777777777777';
+          dcode text; d0 int; e0 int; begin
+    insert into auth.users(id, raw_user_meta_data) values (D,'{"name":"디"}'),(E,'{"name":"이"}'),(F,'{"name":"에프"}');
+    select referral_code into dcode from profiles where id=D;
+    perform set_config('request.jwt.claim.sub', D::text, true); set local role authenticated;
+    perform complete_onboarding('디','디님','personal','BS-01-01','{}',av,null); reset role;      -- 관심분야 없음 → 프로필 미완성
+    insert into results values ('관심분야 없이 가입: +200P만 (프로필완성 보너스 대기)', (select points from profiles where id=D)=200);
+    perform set_config('request.jwt.claim.sub', E::text, true); set local role authenticated;
+    perform complete_onboarding('이','이님','personal','BS-01-01','{}',av,dcode); reset role;
+    insert into results values ('추천가입인은 가입 즉시 +500P (200+500)', (select points from profiles where id=E)=700);
+    insert into results values ('피추천인 프로필 미완성이면 추천인 보상 대기', (select points from profiles where id=D)=200);
+    perform set_config('request.jwt.claim.sub', E::text, true); set local role authenticated;
+    perform update_profile(null,null,null,array['biz']); reset role;
+    insert into results values ('프로필 완성 시 +100P', (select points from profiles where id=E)=800);
+    insert into results values ('피추천인 프로필 완성 → 추천인 +1000P', (select points from profiles where id=D)=1200);
+    perform set_config('request.jwt.claim.sub', E::text, true); set local role authenticated;
+    perform update_profile(null,null,null,array['event']); reset role;
+    insert into results values ('프로필 완성/추천인 보상은 1번만', (select points from profiles where id=E)=800 and (select points from profiles where id=D)=1200);
+    -- 첫 광고로도 추천인 보상: F는 관심분야 없이 가입, 첫 광고 등록(300P 필요 → 지급)
+    perform set_config('request.jwt.claim.sub', F::text, true); set local role authenticated;
+    perform complete_onboarding('에프','에프님','personal','BS-01-01','{}',av,dcode); reset role;
+    update profiles set points = 1000 where id=F; d0 := (select points from profiles where id=D);
+    perform set_config('request.jwt.claim.sub', F::text, true); set local role authenticated;
+    perform create_post('personal','에프 첫 글','biz',null,'{}',null,null,null,0); reset role;
+    insert into results values ('피추천인 첫 광고 → 추천인 +1000P', (select points from profiles where id=D)=d0+1000);
+    insert into results values ('유료 부스트·충전 확장 구조(point_products) 준비, 기본 비활성', (select count(*) from point_products where active)=0 and (select count(*) from point_products)>=2);
+    insert into results values ('끌어올리기 비용 설정(bump_cost) 기본 0', (select value from app_settings where key='bump_cost')='0');
   end;
 
   -- 신고 3건 → 자동 숨김

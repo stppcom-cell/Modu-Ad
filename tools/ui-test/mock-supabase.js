@@ -22,6 +22,8 @@
     get_my_profile: () => [profile], get_feed: () => posts, get_post: (a) => [posts.find((p) => p.id === a.p_id) || posts[0]],
     get_comments: () => [], get_post_quota: () => ({ cost: 100, points: 1240, can_post: true }), claim_login_bonus: () => ({ claimed: false }),
     view_post: () => 0,
+    get_view_reward_status: () => ({ claimed: false, today: 8, reward: 4, cap: 20, delay: 3 }),
+    claim_view_reward: () => 4,
     get_home_sections: () => { const it = (p) => ({ ...p, sort_at: p.created_at, image_paths: p.image_paths.slice(0, 1) }); const l = posts.map(it); return { fresh: l.concat(l), hot: l, discover: l[0], top_views: l, top_event: [l[0]], searches: ['붕어빵', '네일', '학원'], nearby: { code: 'KR-11-680', name: '강남구', count: 4 } }; },
     log_search: () => null,
   };
