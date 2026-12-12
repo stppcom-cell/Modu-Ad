@@ -5,7 +5,7 @@
 import { h, add, fill, icon, debounce, clear, svgEl, fmtNum } from '../lib/dom.js';
 import { state, on } from '../state.js';
 import { getFeed, getHomeSections, logSearch, getPointStatus, getNotifications } from '../services/api.js';
-import { pointNudges, goalBar } from '../components/pointGoal.js';
+import { pointNudges } from '../components/pointGoal.js';
 import { showProfileBonusPopup } from '../components/profileBonusPopup.js';
 import { postCard } from '../components/postCard.js';
 import { tabbar } from '../components/tabbar.js';
@@ -43,7 +43,6 @@ export async function render({ query } = {}) {
   } });
   const head = h('div', { class: 'home-head' });
   const catCard = h('nav', { class: 'cat-card', 'aria-label': '카테고리' });
-  const goalEl = h('div', { class: 'home-nudge' });
   const nudgeEl = h('div', { class: 'home-nudge' });
   const eventTop = h('div', { class: 'hsec hidden' });          // 출석체크 바로 아래 자리(할인이벤트 TOP5가 여기 올 때도 있어요)
   const catWrap = h('div', { class: 'feed-ins' }, catCard);
@@ -62,7 +61,6 @@ export async function render({ query } = {}) {
   const pickTerm = (t) => { search.value = t; f.query = t; logSearch(t).catch(() => {}); reload(); toFeed(); };
 
   function drawHead() {
-    if (state.profile) fill(goalEl, goalBar(state.profile.points, state.settings.post_cost ?? 300, { unlimited: !!state.profile.is_admin }));
     fill(regionBtn, icon('pin', 16), (f.region === '' ? '전국 전체' : (f.region || state.profile?.region_code ? regionLabel(f.region || state.profile.region_code) : '전국 전체')), icon('chevronDown', 16));
     fill(head,
       h('span', { class: 'brand' }, svgEl(appLogo(36)), h('span', null, h('b', { class: 'brand-name' }, '참말로유'), h('small', { class: 'brand-sub' }, '누구나 무료광고!'))),
@@ -192,15 +190,19 @@ export async function render({ query } = {}) {
         h('button', { class: 'btn primary', onclick: () => go('/compose') }, icon('edit', 16), '무료 광고 등록하기'))),
     h('img', { class: 'hb-art', src: 'icons/hero-banner.webp', alt: '', width: 459, height: 225, loading: 'eager' }));
 
+  // 휴대폰: 큰 배너 대신 얇은 주황 버튼 → 광고가 화면 맨 위쪽에 바로 보여요 (PC는 큰 배너)
+  const ctaBar = h('button', { class: 'home-cta', onclick: () => go('/compose') },
+    h('span', { class: 'cta-plus' }, icon('plus', 22)), h('b', null, '무료 광고 등록하기'), icon('chevronRight', 20));
+
   add(feedAnchor, h('div', { class: 'tabs-wrap' }, regionBtn), feed, moreWrap);
 
   const el = h('main', { class: 'page home' },
     h('div', { class: 'topbar' }, head,
       h('div', { class: 'searchbar' }, h('span', { class: 's-icon' }, icon('search', 18)), search),
       h('button', { class: 'btn primary top-cta', onclick: () => go('/compose') }, icon('plus', 18), '광고 등록하기')),
-    banner,
+    banner, ctaBar,
     attend ? h('div', { class: 'mid-attend' }, attend.el) : '',
-    goalEl, nudgeEl, eventTop,
+    nudgeEl, eventTop,
     feedAnchor, hotSec, duoSec, gridSec,
     tabbar('home', sideEl));
   return { el, cleanup: () => { offFocus(); offUnread(); } };

@@ -64,7 +64,7 @@ export async function render() {
         nav(() => { step = 2; draw(); }, '다음', !!d.region));
     } else if (step === 2) {
       const noList = !state.categories.length;
-      add(body, h('h2', null, '관심분야를 1개 이상 골라 주세요'), h('p', { class: 'muted', style: { margin: '6px 0 18px' } }, '최소 1개, 최대 8개까지 선택할 수 있어요.'),
+      add(body, h('h2', null, '관심분야를 1개 이상 골라 주세요'), h('p', { class: 'muted', style: { margin: '6px 0 18px' } }, '마음에 드는 분야를 1개 이상 눌러 주세요.'),
         noList ? h('div', { class: 'quota-box' },
           h('p', null, '관심분야 목록을 불러오지 못했어요.'),
           h('p', { class: 'small muted', style: { margin: '6px 0' } }, basicsError ? friendlyError(basicsError) : '서버에서 받은 목록이 비어 있어요. (Supabase 에서 all_in_one.sql 을 실행했는지 확인해 주세요)'),
