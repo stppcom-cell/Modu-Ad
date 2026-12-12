@@ -7,6 +7,8 @@ const MESSAGES = {
   invalid_nickname: '닉네임은 2~12자의 한글·영문·숫자·_ 만 쓸 수 있어요.',
   nickname_taken: '이미 사용 중인 닉네임이에요.',
   invalid_region: '지역을 선택해 주세요.',
+  invalid_tab: '서버(DB) 업데이트가 필요해요. Supabase 에서 018 SQL 을 먼저 실행해 주세요.',
+  invalid_member_type: '서버(DB) 업데이트가 필요해요. Supabase 에서 018 SQL 을 먼저 실행해 주세요.',
   interests_required: '관심분야를 1개 이상 골라 주세요.',
   invalid_profile_extra: '성별·나이·업종 값이 올바르지 않아요.',
   invalid_interests: '관심분야는 최대 8개까지 고를 수 있어요.',
@@ -45,7 +47,7 @@ export function friendlyError(e) {
   console.error('[앱 오류]', e);                       // 자세한 내용은 F12 → Console 에서 볼 수 있어요
   for (const key of Object.keys(MESSAGES)) if (msg.includes(key)) return MESSAGES[key];
   if (/Failed to fetch|NetworkError|load failed/i.test(msg)) return '인터넷 연결을 확인해 주세요.';
-  if (SETUP_RE.test(msg) || SETUP_RE.test(code)) return '서버(DB) 설정이 아직 끝나지 않았어요. Supabase SQL Editor 에서 all_in_one.sql 을 실행했는지 확인해 주세요.';
+  if (SETUP_RE.test(msg) || SETUP_RE.test(code)) return '서버(DB)가 최신이 아니에요. Supabase SQL Editor 에서 018 → 019 → 020 SQL 파일을 번호 순서대로 실행했는지 확인해 주세요. (all_in_one.sql 은 새 DB 전용이라 다시 실행하면 안 돼요)';
   if (/row-level security|permission denied/i.test(msg)) return '권한이 없어요.';
   return `문제가 생겼어요. 잠시 후 다시 시도해 주세요.${code ? ` (오류코드 ${code})` : ''}`;
 }
