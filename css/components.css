@@ -176,3 +176,15 @@
   .home-cta b { flex: 1; text-align: left; font-weight: 900; }
   .home-cta .cta-plus { width: 34px; height: 34px; border-radius: 50%; background: #fff; color: #ff7a00; display: grid; place-items: center; }
 }
+
+/* ===== 036: 휴대폰 홈 — 아래 메뉴 숨김 / 내 얼굴 버튼 / 카테고리 칩 ===== */
+.avatar-btn { width: 44px; height: 44px; padding: 0; border: 2px solid #bfe9d8; border-radius: 50%; background: #fff; display: grid; place-items: center; overflow: hidden; flex: none; }
+.cat-chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px 2px; scrollbar-width: none; }
+.cat-chips::-webkit-scrollbar { display: none; }
+.cchip { flex: none; border: 1.5px solid #cfe9dd; background: #fff; color: #2c4a3f; border-radius: 99px; padding: 7px 14px; font-weight: 800; font-size: 13.5px; }
+.cchip.sel { background: var(--primary); border-color: var(--primary); color: #fff; }
+@media (max-width: 767px) {
+  .tabbar.hide-phone { display: none !important; }
+  .page.home { padding-bottom: 24px; }
+}
+@media (min-width: 768px) { .cat-chips { display: none; } }

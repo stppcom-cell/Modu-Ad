@@ -1,6 +1,6 @@
-// 홈(위→아래): 배너 → 출석체크 → [할인이벤트 TOP5(랜덤 위치)] → 새로 올라온 광고(지역필터·더보기)
-//     광고 5개 뒤에 카테고리 카드(동네가게·할인이벤트 …), 인기 광고 TOP5 / 할인이벤트 TOP5 는 광고 5개 이후 랜덤 위치
-//     → 지금 가장 핫한 광고 → 오늘의 발견 + 광고등록 안내 → 내 주변 / 인기 검색어
+// 홈(위→아래): 등록 버튼 → 출석체크 → 카테고리 칩 → "새로 올라온 광고" 5개마다 섹션 1개씩 끼워 넣기
+//   [광고 5개] 할인이벤트 TOP5 → [5개] 인기 검색어 → [5개] 지금 가장 핫한 광고 → [5개] 내 주변 광고 → [5개] 오늘의 광고 → [5개] 인기 광고 TOP5
+//   (광고가 모자라면 남은 섹션은 맨 끝에 이어서 나와요)
 // 블록 모양은 components/homeBlocks.js, 서버 호출은 services/api.js
 import { h, add, fill, icon, debounce, clear, svgEl, fmtNum } from '../lib/dom.js';
 import { state, on } from '../state.js';
@@ -15,11 +15,11 @@ import { friendlyError } from '../lib/errors.js';
 import { go } from '../router.js';
 import { attendanceCard } from '../components/attendance.js';
 import { appLogo } from '../lib/brand.js';
-import { miniCard, sectionHead, topCard, searchCard, nearbyCard, discoverCard, promoCard, catEmoji, catBg } from '../components/homeBlocks.js';
+import { miniCard, sectionHead, topCard, searchCard, nearbyCard, discoverCard, catEmoji } from '../components/homeBlocks.js';
+import { avatarBadge } from '../components/avatarView.js';
 
-// 광고 몇 개 뒤에 끼워 넣을지 (인기 광고·할인이벤트 TOP5는 접속할 때마다 랜덤 위치)
-const CAT_AFTER = 5;
-const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+// 새로 올라온 광고 몇 개마다 섹션을 하나씩 끼워 넣을지
+const ADS_PER_SECTION = 5;
 
 export async function render({ query } = {}) {
   await loadRegions();
@@ -42,12 +42,9 @@ export async function render({ query } = {}) {
     drawHead();
   } });
   const head = h('div', { class: 'home-head' });
-  const catCard = h('nav', { class: 'cat-card', 'aria-label': '카테고리' });
+  const catChips = h('nav', { class: 'cat-chips', 'aria-label': '카테고리' });   // 휴대폰용 얇은 카테고리 줄(PC는 왼쪽 메뉴)
   const nudgeEl = h('div', { class: 'home-nudge' });
-  const eventTop = h('div', { class: 'hsec hidden' });          // 출석체크 바로 아래 자리(할인이벤트 TOP5가 여기 올 때도 있어요)
-  const catWrap = h('div', { class: 'feed-ins' }, catCard);
-  const sec = { views: null, event: null };
-  const slots = (() => { const pop = pickOne([5, 10, 15]); let ev = pickOne(['top', 5, 10, 15]); if (ev === pop) ev = pop === 15 ? 'top' : pop + 5; return { pop, ev }; })();
+  const sec = {};   // 광고 사이에 끼울 섹션들 (서버에서 받은 뒤 채워짐)
   const sideEl = h('div');
   const feedTitle = h('div', { class: 'hsec-head' });
   const feedAnchor = h('section', { class: 'hsec feed-sec' }, feedTitle);
@@ -66,11 +63,10 @@ export async function render({ query } = {}) {
       h('span', { class: 'brand' }, svgEl(appLogo(36)), h('span', null, h('b', { class: 'brand-name' }, '참말로유'), h('small', { class: 'brand-sub' }, '누구나 무료광고!'))),
       state.profile ? h('button', { class: 'icon-btn bell', 'aria-label': '알림', onclick: () => go('/notifications') }, icon('bell', 24), state.unread > 0 ? h('i', { class: 'bell-dot' }, state.unread > 9 ? '9+' : String(state.unread)) : '') : '',
       state.profile
-        ? h('button', { class: 'point-pill', 'aria-label': '내 포인트', onclick: () => go('/rewards') }, h('span', { class: 'coin' }, 'P'), state.profile.is_admin ? '무제한' : fmtNum(state.profile.points))
+        ? h('button', { class: 'avatar-btn', 'aria-label': '마이 페이지', onclick: () => go('/me') }, avatarBadge(state.profile.avatar, 40, '#d9f3e8'))
         : h('button', { class: 'btn primary small', onclick: () => go('/login') }, '로그인'));
     const cats = state.categories;
-    fill(catCard, ...cats.map((c) => h('button', { class: `cat-item ${f.category === c.id ? 'sel' : ''}`, onclick: () => pickCat(c.id) },
-      h('span', { class: 'ico', style: { background: catBg(c.id) } }, catEmoji(c.id)), h('span', { class: 'nm' }, c.name))));
+    fill(catChips, ...cats.map((c) => h('button', { class: `cchip ${f.category === c.id ? 'sel' : ''}`, onclick: () => pickCat(c.id) }, `${catEmoji(c.id)} ${c.name}`)));
     // 웹 왼쪽 메뉴: 카테고리 목록 + 광고하기 안내 카드
     fill(sideEl,
       h('div', { class: 'side-title' }, '카테고리'),
@@ -106,27 +102,21 @@ export async function render({ query } = {}) {
     }
   }
 
-  // 광고 목록을 그리면서 카테고리 카드·TOP5 를 정해진 자리(광고 N개 뒤)에 끼워 넣어요
+  // 광고 5개마다 섹션을 하나씩 끼워 넣어요 (순서: 할인이벤트 → 인기검색어 → 핫한 광고 → 내 주변 → 오늘의 광고 → 인기 광고 TOP5)
   function drawFeed() {
     clear(feed);
-    clear(eventTop); eventTop.classList.add('hidden');
     if (!items.length) {
       add(feed, h('div', { class: 'empty-state' }, h('div', { style: { fontSize: '40px' } }, '📭'), h('p', null, '아직 글이 없어요.'), h('p', null, '첫 홍보 글을 올려 보세요!')));
       return;
     }
+    const secs = ['event', 'search', 'hot', 'near', 'discover', 'views'].map((k) => sec[k]).filter(Boolean);
     const wrap = (el) => h('div', { class: 'feed-ins' }, el);
-    const at = (slot) => (items.length >= slot || (done && slot > items.length)) ? Math.min(slot, items.length) : -1;   // 목록이 끝났는데 자리가 모자라면 맨 끝에
-    const pos = new Map();
-    const put = (i, el) => { if (i < 0 || !el) return; (pos.get(i) || pos.set(i, []).get(i)).push(el); };
-    put(at(CAT_AFTER), catWrap);
-    put(at(slots.pop), sec.views && wrap(sec.views));
-    if (slots.ev === 'top') {
-      if (sec.event) { fill(eventTop, sec.event); eventTop.classList.remove('hidden'); }
-    } else put(at(slots.ev), sec.event && wrap(sec.event));
+    let si = 0;
     items.forEach((p, i) => {
       add(feed, postCard(p));
-      (pos.get(i + 1) || []).forEach((el) => add(feed, el));
+      if ((i + 1) % ADS_PER_SECTION === 0 && si < secs.length) add(feed, wrap(secs[si++]));
     });
+    if (done) while (si < secs.length) add(feed, wrap(secs[si++]));   // 광고가 모자라면 남은 섹션은 맨 끝에
   }
 
   // 아래쪽 블록(오늘의 발견·내 주변 등)을 볼 수 있도록 자동 무한 스크롤 대신 "더 보기" 버튼을 써요
@@ -144,28 +134,18 @@ export async function render({ query } = {}) {
   }
 
   // ----- 홈 섹션 (서버 1번 호출) -----
-  const hotSec = h('section', { class: 'hsec hidden' });
-  const duoSec = h('section', { class: 'hsec hduo hidden' });
-  const gridSec = h('section', { class: 'hsec hgrid hidden' });
-
   function pickNearby(code) { f.region = code; drawHead(); reload(); toFeed(); }
 
   async function loadSections() {
     let d;
-    try { d = await getHomeSections(); } catch { return; }   // 실패해도 아래 전체 광고는 정상 동작
+    try { d = await getHomeSections(); } catch { drawFeed(); return; }   // 실패해도 광고 목록은 정상 동작
     if (!d) return;
-    if (d.hot?.length) {
-      fill(hotSec, h('div', { class: 'hpanel' }, sectionHead('🔥 지금 가장 핫한 광고'), h('div', { class: 'hrow' }, ...d.hot.map(miniCard))));
-      hotSec.classList.remove('hidden');
-    }
-    fill(duoSec, d.discover ? discoverCard(d.discover) : '', promoCard());
-    duoSec.classList.remove('hidden');
-    fill(gridSec,
-      nearbyCard(d.nearby, { onShow: pickNearby, onLogin: () => go('/login') }),
-      searchCard(d.searches || [], pickTerm));
-    gridSec.classList.remove('hidden');
-    sec.views = topCard('📊 인기 광고 TOP 5', d.top_views || [], '아직 광고가 없어요.');
     sec.event = topCard('🏷️ 할인이벤트 TOP 5', d.top_event || [], '할인이벤트 광고를 올려 보세요!');
+    sec.search = searchCard(d.searches || [], pickTerm);
+    if (d.hot?.length) sec.hot = h('section', { class: 'hpanel' }, sectionHead('🔥 지금 가장 핫한 광고'), h('div', { class: 'hrow' }, ...d.hot.map(miniCard)));
+    sec.near = nearbyCard(d.nearby, { onShow: pickNearby, onLogin: () => go('/login') });
+    if (d.discover) sec.discover = discoverCard(d.discover);
+    sec.views = topCard('📊 인기 광고 TOP 5', d.top_views || [], '아직 광고가 없어요.');
     drawFeed();
   }
 
@@ -202,8 +182,8 @@ export async function render({ query } = {}) {
       h('button', { class: 'btn primary top-cta', onclick: () => go('/compose') }, icon('plus', 18), '광고 등록하기')),
     banner, ctaBar,
     attend ? h('div', { class: 'mid-attend' }, attend.el) : '',
-    nudgeEl, eventTop,
-    feedAnchor, hotSec, duoSec, gridSec,
-    tabbar('home', sideEl));
+    nudgeEl, catChips,
+    feedAnchor,
+    tabbar('home', sideEl, { hideOnPhone: true }));   // 휴대폰 홈은 아래 메뉴 없이 시원하게 (마이는 오른쪽 위 내 얼굴)
   return { el, cleanup: () => { offFocus(); offUnread(); } };
 }

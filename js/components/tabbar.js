@@ -11,8 +11,8 @@ const ITEMS = [
 ];
 
 /** active: 지금 화면 id / extra: (PC 왼쪽 메뉴에만 보이는) 추가 요소 */
-export function tabbar(active, extra) {
-  return h('nav', { class: 'tabbar', 'aria-label': '메인 메뉴' },
+export function tabbar(active, extra, { hideOnPhone = false } = {}) {
+  return h('nav', { class: `tabbar ${hideOnPhone ? 'hide-phone' : ''}`, 'aria-label': '메인 메뉴' },
     h('div', { class: 'side-brand', role: 'link', tabindex: 0, onclick: () => go('/home') }, svgEl(appLogo(36)), h('b', { class: 'brand-name' }, '참말로유')),
     ITEMS.map((it) => h('button', { class: `${it.id === active ? 'active' : ''} ${it.cls || ''}`, onclick: it.onclick, 'aria-label': it.label },
       icon(it.icon, 25),

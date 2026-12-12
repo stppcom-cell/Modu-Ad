@@ -70,7 +70,7 @@ export function nearbyCard(near, { onShow, onLogin }) {
 export function discoverCard(p) {
   const photo = (p.image_paths || [])[0];
   return h('section', { class: 'hpanel disc' },
-    h('div', { class: 'hsec-head' }, h('h3', null, '⭐ 오늘의 발견')),
+    h('div', { class: 'hsec-head' }, h('h3', null, '⭐ 오늘의 광고')),
     h('div', { class: 'disc-in', onclick: () => go(`/post/${p.id}`) },
       h('div', { class: 'disc-ph' }, photo ? photoImg(photo, { thumb: true }) : catEmoji(p.category), h('span', { class: 'tag' }, '오늘의 추천')),
       h('div', { class: 'disc-tx' }, h('b', null, titleOf(p)), h('small', null, p.region_name || ''),

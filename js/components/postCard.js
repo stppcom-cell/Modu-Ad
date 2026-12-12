@@ -1,4 +1,4 @@
-import { h, icon, fmtNum, toast } from '../lib/dom.js';
+import { h, icon, fmtNum, toast, timeAgo } from '../lib/dom.js';
 import { avatarBadge } from './avatarView.js';
 import { photoImg } from '../services/storage.js';
 import { go } from '../router.js';
@@ -52,7 +52,7 @@ export function postCard(p, { onChanged } = {}) {
       h('div', { class: 'foot' },
         h('div', { class: 'by' },
           avatarBadge(p.avatar, 24, avBg(p.author_id)),
-          h('span', { class: 't' }, h('b', null, p.nickname || '이웃'), ` · ${p.region_name || ''}`)),
+          h('span', { class: 't' }, h('b', null, p.nickname || '이웃'), ` · ${p.region_name || ''}${p.created_at ? ` · ${timeAgo(p.created_at)}` : ''}`)),
         likeBtn,
         h('span', { class: 'stat' }, icon('comment', 16), fmtNum(p.comment_count)))));
 }
