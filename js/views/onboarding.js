@@ -1,7 +1,7 @@
 // 가입 마법사: ① 이름·닉네임 ② 지역 ③ 관심분야 ④ 아바타(+추천코드)
 import { h, add, fill, toast, icon } from '../lib/dom.js';
 import { state } from '../state.js';
-import { completeOnboarding, loadBasics } from '../services/api.js';
+import { completeOnboarding, loadBasics, isNicknameAvailable } from '../services/api.js';
 import { loadMyProfile, signOut } from '../services/auth.js';
 import { pickRegion } from '../components/regionPicker.js';
 import { avatarEditor } from '../components/avatarEditor.js';
@@ -45,12 +45,26 @@ export async function render() {
       const name = h('input', { class: 'input', value: d.name, maxlength: 30, placeholder: '실명 또는 상호 담당자 이름', autocomplete: 'name' });
       const nick = h('input', { class: 'input', value: d.nickname, maxlength: 12, placeholder: '2~12자 (한글/영문/숫자/_)', autocomplete: 'nickname' });
       const err = h('div', { class: 'error-text' });
-      const next = h('button', { class: 'btn primary grow', onclick: () => {
+      // 닉네임이 이미 쓰이고 있으면 다음 단계로 넘어가지 않아요
+      async function nickTaken(value) {
+        try { return !(await isNicknameAvailable(value)); } catch { return false; }   // 확인 서버가 응답 못 해도 가입 마지막 단계에서 서버가 한 번 더 막아요
+      }
+      const next = h('button', { class: 'btn primary grow', onclick: async () => {
         d.name = name.value.trim(); d.nickname = nick.value.trim();
         if (!d.name) { err.textContent = '이름을 입력해 주세요.'; return; }
         if (!NICK_RE.test(d.nickname)) { err.textContent = '닉네임은 2~12자의 한글·영문·숫자·_ 만 가능해요.'; return; }
+        next.disabled = true; next.textContent = '닉네임 확인 중…';
+        const taken = await nickTaken(d.nickname);
+        next.disabled = false; next.textContent = '다음';
+        if (taken) { err.textContent = '이미 다른 분이 쓰고 있는 닉네임이에요. 다른 닉네임을 입력해 주세요.'; nick.focus(); return; }
+        err.textContent = '';
         step = 1; draw();
       } }, '다음');
+      nick.addEventListener('input', () => { err.textContent = ''; });
+      nick.addEventListener('blur', async () => {   // 칸을 벗어날 때 미리 알려 줘요
+        const v = nick.value.trim();
+        if (NICK_RE.test(v) && await nickTaken(v)) err.textContent = '이미 다른 분이 쓰고 있는 닉네임이에요. 다른 닉네임을 입력해 주세요.';
+      });
       add(body, h('h2', null, '반가워요! 👋'), h('p', { class: 'muted', style: { margin: '6px 0 18px' } }, '이름과 닉네임을 정해 주세요. 닉네임만 다른 사람에게 보여요.'),
         h('div', { class: 'field' }, h('label', null, '이름'), name, h('span', { class: 'hint' }, '이름은 비공개로 보관돼요.')),
         h('div', { class: 'field' }, h('label', null, '닉네임'), nick),
