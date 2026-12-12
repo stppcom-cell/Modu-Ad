@@ -36,7 +36,8 @@ export const getComments = (postId) => rpc('get_comments', { p_post_id: postId }
 // ----- 글 -----
 export const getQuota = () => rpc('get_post_quota');
 export const createPost = (p) => rpc('create_post', {
-  p_tab: null, p_content: p.content,   // 탭(개인/소상공인/기업/소식) 개념 삭제 → 항상 null p_category: p.category ?? null, p_region_code: p.region ?? null,
+  p_tab: null,   // 탭(개인/소상공인/기업/소식) 개념 삭제 → 항상 null
+  p_content: p.content, p_category: p.category ?? null, p_region_code: p.region ?? null,
   p_image_paths: p.imagePaths || [], p_place_name: p.placeName ?? null, p_lat: p.lat ?? null, p_lng: p.lng ?? null,
   p_reward_level: 0,   // 별 제도 폐지(서버는 값을 무시하고 0 저장)
 });
