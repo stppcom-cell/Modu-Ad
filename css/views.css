@@ -332,8 +332,8 @@
 .adm-user { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .adm-user .grow { flex: 1; min-width: 160px; }
 
-/* ===== 참말로유 브랜드: 글꼴(Jua) + 민트 톤 + 홈 배너 ===== */
-.brand-name, .hb-text h2, .login h1 { font-family: var(--display); font-weight: 400; letter-spacing: -.5px; }
+/* ===== 참말로유 브랜드: 굵은 고딕(Pretendard 800) + 민트 톤 + 홈 배너 ===== */
+.brand-name, .hb-text h2, .login h1 { font-family: var(--display); font-weight: 800; letter-spacing: -1px; }
 .brand { gap: 8px; }
 .brand .brand-name { font-size: 24px; color: var(--primary); line-height: 1; display: block; }
 .brand-sub { display: block; font-size: 11px; font-weight: 800; color: #1e5a47; margin-top: 2px; }
@@ -373,10 +373,9 @@
   .post-card .cover .tag-badge { left: 8px; top: 8px; }
     .mid-block { margin: 2px -12px; }
 }
-/* ===== 전체 글자체: 귀여운 둥근 글꼴(Jua) ===== */
+/* ===== 전체 글자체: 굵고 또렷한 고딕(Pretendard) — 제목·강조는 800 ===== */
 body, button, input, textarea, select { font-family: var(--display); }
-body { font-synthesis: none; }
-b, strong, h1, h2, h3, h4 { font-weight: 400; }
+b, strong, h1, h2, h3, h4 { font-weight: 800; }
 /* 메뉴 바로 아래에 사진이 나오도록 위쪽을 촘촘하게 */
 .tabs-wrap { display: flex; align-items: center; gap: 8px; padding: 2px 12px 0; }
 .tabs-wrap .main-tabs { flex: 1; min-width: 0; }

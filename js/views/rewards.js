@@ -42,7 +42,7 @@ export async function render() {
       row(true, `가입 선물 +${s.signup_bonus || 200}P`, '', h('span', { class: 'pts' }, '가입 때 1번')),
       row(!!state.profile.extra_bonus_at, `프로필 완성 +${s.profile_bonus || 100}P`, '', h('span', { class: 'pts' }, state.profile.extra_bonus_at ? '완료 ✓' : '입력해요 ✍️'),
         h('small', null, '마이 → 프로필 수정에서 성별·나이·업종을 모두 입력하면 1번 지급')),
-      row(claimed, `출석체크 +${s.login_bonus || 50}P`, '', h('span', { class: 'pts' }, claimed ? '완료 ✓' : '버튼을 눌러요 ☝️')),
+      row(claimed, `출석체크 기본 ${s.login_bonus || 50}P · 드문 확률로 70P · 아주 드문 확률로 100P`, '', h('span', { class: 'pts' }, claimed ? '완료 ✓' : '버튼을 눌러요 ☝️')),
       row(cyc === days && claimed, `${days}일 연속 출석 보너스`, `+${s.streak_bonus || 60}P`, null,
         h('div', { class: 'streak' }, Array.from({ length: days }, (_, i) => h('i', { class: i + 1 <= cyc ? 'on' : (i + 1 === days ? 'gift' : '') }, i + 1 === days ? '🎁' : String(i + 1))))),
       row(false, '다른 사람의 글 열람하기', `+${s.view_click_reward || 4}P`, null, h('small', null, `글 안의 "포인트 받기" 버튼 · 글마다 1번 · 하루 최대 ${s.view_click_daily_cap || 20}P`)),

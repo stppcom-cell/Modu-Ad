@@ -2,7 +2,7 @@
 :root {
   --bg: #effbf6;
   --bg2: #effbf6;
-  --display: 'Jua', 'Pretendard Variable', 'Pretendard', sans-serif;
+  --display: 'Pretendard Variable', 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
   --card: #ffffff;
   --text: #163029;
   --muted: #5f7a71;
@@ -80,8 +80,13 @@ h1, h2, h3, p { margin: 0; }
 }
 #splash .sp-card { display: flex; flex-direction: column; align-items: center; gap: 6px; animation: splashPop .6s ease-out both; }
 #splash img { width: min(46vw, 210px); height: auto; aspect-ratio: 1; border-radius: 50%; border: 5px solid #fff; box-shadow: 0 14px 34px rgba(10, 134, 96, .28); }
-#splash b { margin-top: 14px; font-family: 'Jua', 'Pretendard Variable', sans-serif; font-weight: 400; font-size: 46px; letter-spacing: -1px; color: #12b886; text-shadow: 0 2px 0 #fff, 0 0 10px #fff; }
-#splash span { font-weight: 800; font-size: 16px; color: #1e5a47; }
+#splash b { margin-top: 14px; font-family: var(--display); font-weight: 800; font-size: 46px; letter-spacing: -1.5px; color: #12a574; text-shadow: 0 2px 0 #fff, 0 0 10px #fff; }
+#splash span { font-weight: 700; font-size: 17px; color: #1e3a32; }
+#splash .sp-dots { display: flex; gap: 7px; margin-top: 22px; }
+#splash .sp-dots u { width: 9px; height: 9px; border-radius: 50%; background: #12a574; opacity: .3; animation: spDot 1s infinite; }
+#splash .sp-dots u:nth-child(2) { animation-delay: .15s; }
+#splash .sp-dots u:nth-child(3) { animation-delay: .3s; }
+@keyframes spDot { 50% { opacity: 1; transform: translateY(-4px); } }
 @keyframes splashPop { from { opacity: 0; transform: scale(.88); } }
 
 /* 큰 화면(태블릿/PC)에서는 앱 폭과 글자를 키워서 작아 보이지 않게 해요 */
