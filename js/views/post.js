@@ -93,6 +93,7 @@ export async function render({ params }) {
     input.addEventListener('input', () => { cmtCount.textContent = `${input.value.length}/500`; });
     const sendBtn = h('button', { class: 'btn primary' }, '댓글 등록');
 
+    const isAdmin = !!state.profile?.is_admin;   // 관리자 표시는 화면용일 뿐, 실제 삭제 권한은 서버가 판단해요
     async function loadComments() {
       try {
         const rows = await api.getComments(post.id);
