@@ -109,18 +109,6 @@
 @keyframes fall { to { transform: translateY(420px) rotate(360deg); opacity: .2; } }
 
 /* 출석체크 카드 */
-.attend { display: flex; flex-direction: column; align-items: stretch; gap: 10px; background: linear-gradient(135deg, #e4f7ef, #f2fbf7); border: 1.5px solid #b5e6d2; border-radius: 18px; padding: 12px 14px; }
-.attend-top { display: flex; align-items: center; gap: 12px; }
-.att-dots { display: flex; justify-content: space-between; gap: 6px; }
-.att-dots i { flex: 1; max-width: 40px; aspect-ratio: 1; border-radius: 50%; background: #e1efe9; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 800; color: #8fa89e; }
-.att-dots i.on { background: var(--primary); color: #fff; box-shadow: 0 2px 6px rgba(18, 165, 116, .35); }
-.att-dots i.gift { background: #fff4d6; color: #a86a00; font-size: 15px; }
-.att-dots i.gift.on { background: #ffd24a; }
-.att-note { font-size: 12px; font-weight: 700; color: #3f6b5c; text-align: center; }
-.attend-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.attend-text b { font-size: 15px; color: var(--primary-dark); }
-.attend-text span { font-size: 12.5px; color: #3f6b5c; }
-.attend .btn { white-space: nowrap; }
 
 /* 로그인 화면 큰 아이콘 */
 .brand-img { width: 132px; height: 132px; border-radius: 30px; box-shadow: 0 14px 30px rgba(16, 120, 90, .28); display: block; }
@@ -198,3 +186,38 @@
   .page.home { padding-bottom: 24px; }
 }
 @media (min-width: 768px) { .cat-chips { display: none; } }
+
+/* 출석체크 카드 (폰: 위아래 / PC: 한 줄로 가로 배치) */
+.attend { display: flex; flex-direction: column; gap: 14px; background: linear-gradient(135deg, #ffffff 0%, #f1fbf6 100%); border: 1px solid #cfeadd; border-radius: 20px; padding: 14px 16px 15px; box-shadow: 0 6px 18px rgba(16, 120, 90, .08); }
+.attend-top { display: flex; align-items: center; gap: 12px; }
+.att-badge { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-dark); }
+.att-badge.done { background: var(--primary); color: #fff; box-shadow: 0 4px 10px rgba(18, 165, 116, .3); }
+.attend-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.attend-text b { font-size: 16px; letter-spacing: -.3px; color: #14352b; }
+.attend-text span { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.attend .att-btn { flex: none; white-space: nowrap; border-radius: 999px; padding: 9px 18px; font-weight: 800; box-shadow: 0 4px 12px rgba(18, 165, 116, .28); }
+.attend .att-btn:disabled { background: #e3ede9; color: #7b968b; box-shadow: none; }
+.att-track { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.att-dots { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.att-dots::before { content: ''; position: absolute; left: 18px; right: 18px; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 3px; background: #dcebe5; }
+.att-dots i { position: relative; z-index: 1; flex: none; width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 2px solid #dcebe5; display: grid; place-items: center; font-style: normal; font-size: 12.5px; font-weight: 800; color: #93aca1; }
+.att-dots i.on { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 3px 8px rgba(18, 165, 116, .32); }
+.att-dots i.next { border-color: var(--primary); color: var(--primary-dark); box-shadow: 0 0 0 4px rgba(18, 184, 134, .16); }
+.att-dots i.gift { background: #fff6dc; border-color: #f4d98a; color: #a86a00; font-size: 16px; }
+.att-dots i.gift.on { background: #ffd24a; border-color: #ffd24a; }
+.att-note { font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; }
+.att-note b { color: #d98200; font-weight: 800; }
+@media (min-width: 768px) {
+  .attend { padding: 16px 22px 18px; }
+  .att-track { width: 100%; max-width: 440px; margin: 0 auto; }
+  .att-dots i { width: 38px; height: 38px; }
+}
+@media (min-width: 1100px) {
+  .attend { flex-direction: row; align-items: center; gap: 28px; padding: 14px 22px; }
+  .attend-top { display: contents; }
+  .attend-text { order: 1; flex: 1 1 0; min-width: 0; }
+  .att-track { order: 2; flex: none; width: 380px; max-width: none; margin: 0; }
+  .attend .att-btn { order: 3; padding: 11px 26px; font-size: 15px; }
+  .att-dots i { width: 34px; height: 34px; }
+}
+@media (max-width: 360px) { .att-dots i { width: 30px; height: 30px; font-size: 11.5px; } .att-dots::before { left: 15px; right: 15px; } }
