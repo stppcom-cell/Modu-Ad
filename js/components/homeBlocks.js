@@ -52,7 +52,7 @@ export function searchCard(terms, onPick) {
 
 // 직접 그린 간단한 동네 지도 그림 (외부 이미지 없이 → 저작권·데이터 걱정 없음)
 function mapArt() {
-  const s = svgEl('<svg viewBox="0 0 120 90" width="100%" height="100%" aria-hidden="true"><rect width="120" height="90" rx="12" fill="#e4f5ec"/><path d="M-5 60 L50 40 L125 62" stroke="#fff" stroke-width="9" fill="none"/><path d="M40 -5 L52 95" stroke="#fff" stroke-width="7" fill="none"/><path d="M80 -5 L70 95" stroke="#cfeadd" stroke-width="4" fill="none"/><circle cx="60" cy="38" r="13" fill="#12b886"/><circle cx="60" cy="38" r="5" fill="#fff"/><path d="M60 62 L50 46 L70 46 Z" fill="#12b886"/></svg>');
+  const s = svgEl('<svg viewBox="0 0 120 90" width="100%" height="100%" aria-hidden="true"><rect width="120" height="90" rx="12" fill="#e4edf5"/><path d="M-5 60 L50 40 L125 62" stroke="#fff" stroke-width="9" fill="none"/><path d="M40 -5 L52 95" stroke="#fff" stroke-width="7" fill="none"/><path d="M80 -5 L70 95" stroke="#cedceb" stroke-width="4" fill="none"/><circle cx="60" cy="38" r="13" fill="#0e57bc"/><circle cx="60" cy="38" r="5" fill="#fff"/><path d="M60 62 L50 46 L70 46 Z" fill="#0e57bc"/></svg>');
   return s;
 }
 

@@ -103,7 +103,7 @@ export async function render({ query } = {}) {
 
   add(root,
     h('div', { class: 'me-head' },
-      h('div', { class: 'me-av' }, avatarBadge(p.avatar, 104, '#d9f3e8'),
+      h('div', { class: 'me-av' }, avatarBadge(p.avatar, 104, '#d8e5f4'),
         h('button', { class: 'cam', 'aria-label': '아바타 꾸미기', onclick: () => go('/avatar') }, icon('camera', 15))),
       h('div', { class: 'me-name' }, p.nickname, h('button', { 'aria-label': '프로필 수정', onclick: editProfile }, icon('edit', 16))),
       h('p', { class: 'muted small' }, regionFull(p.region_code)),

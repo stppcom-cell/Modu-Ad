@@ -63,7 +63,7 @@ export async function render({ query } = {}) {
       h('span', { class: 'brand' }, svgEl(appLogo(36)), h('span', null, h('b', { class: 'brand-name' }, '참말로유'), h('small', { class: 'brand-sub' }, '누구나 무료광고!'))),
       state.profile ? h('button', { class: 'icon-btn bell', 'aria-label': '알림', onclick: () => go('/notifications') }, icon('bell', 24), state.unread > 0 ? h('i', { class: 'bell-dot' }, state.unread > 9 ? '9+' : String(state.unread)) : '') : '',
       state.profile
-        ? h('button', { class: 'avatar-btn', 'aria-label': '마이 페이지', onclick: () => go('/me') }, avatarBadge(state.profile.avatar, 40, '#d9f3e8'))
+        ? h('button', { class: 'avatar-btn', 'aria-label': '마이 페이지', onclick: () => go('/me') }, avatarBadge(state.profile.avatar, 40, '#d8e5f4'))
         : h('button', { class: 'btn primary small', onclick: () => go('/login') }, '로그인'));
     const cats = state.categories;
     fill(catChips, ...cats.map((c) => h('button', { class: `cchip ${f.category === c.id ? 'sel' : ''}`, onclick: () => pickCat(c.id) }, `${catEmoji(c.id)} ${c.name}`)));

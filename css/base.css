@@ -1,23 +1,23 @@
 /* 기본 색/글꼴/레이아웃. 색을 바꾸고 싶으면 :root 의 값만 고치면 앱 전체가 바뀌어요. */
 :root {
-  --bg: #effbf6;
-  --bg2: #effbf6;
+  --bg: #f1f7ff;
+  --bg2: #f1f7ff;
   --display: 'Pretendard Variable', 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
   --card: #ffffff;
-  --text: #163029;
-  --muted: #5f7a71;
-  --line: #dcefe7;
-  --primary: #12b886;
-  --primary-dark: #0b9a6c;
-  --primary-soft: #e0f7ee;
-  --blue: #10a373;
-  --blue-soft: #e0f7ee;
-  --mint: #3ccfb4;
+  --text: #14233f;
+  --muted: #5b6f8f;
+  --line: #dbe7fa;
+  --primary: #1a7af0;
+  --primary-dark: #0d58c8;
+  --primary-soft: #e4f0ff;
+  --blue: #1468de;
+  --blue-soft: #e4f0ff;
+  --mint: #38b6ff;
   --danger: #e5484d;
   --gold: #ffc83d;
   --heart: #f2476a;
   --radius: 18px;
-  --shadow: 0 4px 16px rgba(16, 120, 90, 0.08);
+  --shadow: 0 4px 16px rgba(13, 59, 123, 0.08);
   --nav-h: 66px;
   --app-w: 560px;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -59,14 +59,14 @@ h1, h2, h3, p { margin: 0; }
   min-height: 100%;
   margin: 0 auto;
   background: var(--bg);
-  box-shadow: 0 0 40px rgba(16, 120, 90, 0.08);
+  box-shadow: 0 0 40px rgba(13, 59, 123, 0.08);
 }
 .page { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 24px); min-height: 100vh; }
 .page.no-nav { padding-bottom: 24px; }
 .pad { padding: 16px; }
 
 .skeleton {
-  background: linear-gradient(90deg, #e8f2ed 25%, #f8f8fc 50%, #e8f2ed 75%);
+  background: linear-gradient(90deg, #e8edf2 25%, #f8f8fc 50%, #e8edf2 75%);
   background-size: 200% 100%;
   animation: shimmer 1.2s infinite;
   border-radius: 12px;
@@ -74,26 +74,20 @@ h1, h2, h3, p { margin: 0; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 #splash {
-  /* 전체 화면 시작 화면: 민트 하늘색 바탕이 화면 끝까지 꽉 차요 */
-  position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: grid; place-items: center; z-index: 50; overflow: hidden;
-  background: radial-gradient(circle at 50% 38%, #f4fffa 0%, #c9f5e6 45%, #8fe3c6 100%);
+  /* 전체 화면 시작 화면: 하늘색 바탕에 마스코트 그림이 꽉 차요 */
+  position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 50; overflow: hidden;
+  background: #1590fe;
 }
-#splash .sp-card { display: flex; flex-direction: column; align-items: center; gap: 6px; animation: splashPop .6s ease-out both; }
-#splash img { width: min(46vw, 210px); height: auto; aspect-ratio: 1; border-radius: 50%; border: 5px solid #fff; box-shadow: 0 14px 34px rgba(10, 134, 96, .28); }
-#splash b { margin-top: 14px; font-family: var(--display); font-weight: 800; font-size: 46px; letter-spacing: -1.5px; color: #12a574; text-shadow: 0 2px 0 #fff, 0 0 10px #fff; }
-#splash span { font-weight: 700; font-size: 17px; color: #1e3a32; }
-#splash .sp-dots { display: flex; gap: 7px; margin-top: 22px; }
-#splash .sp-dots u { width: 9px; height: 9px; border-radius: 50%; background: #12a574; opacity: .3; animation: spDot 1s infinite; }
-#splash .sp-dots u:nth-child(2) { animation-delay: .15s; }
-#splash .sp-dots u:nth-child(3) { animation-delay: .3s; }
-@keyframes spDot { 50% { opacity: 1; transform: translateY(-4px); } }
-@keyframes splashPop { from { opacity: 0; transform: scale(.88); } }
+#splash img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; display: block; animation: splashPop .5s ease-out both; }
+/* 가로로 넓은 화면(PC)에서는 그림을 가운데에 통째로 보여줘요 */
+@media (min-aspect-ratio: 1/1) { #splash img { object-fit: contain; object-position: center; } }
+@keyframes splashPop { from { opacity: 0; transform: scale(1.03); } }
 
 /* 큰 화면(태블릿/PC)에서는 앱 폭과 글자를 키워서 작아 보이지 않게 해요 */
 @media (min-width: 768px) {
   :root { --app-w: 760px; }
-  body { font-size: 16px; background: #e3f3ec; }
-  #app { box-shadow: 0 10px 60px rgba(16, 120, 90, 0.18); }
+  body { font-size: 16px; background: #e3eaf3; }
+  #app { box-shadow: 0 10px 60px rgba(13, 59, 123, 0.18); }
 }
 @media (min-width: 1100px) {
   :root { --app-w: 1000px; }

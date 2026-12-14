@@ -7,7 +7,7 @@ import { toggleLike } from '../services/api.js';
 import { friendlyError } from '../lib/errors.js';
 import { splitPost } from '../lib/content.js';
 
-const AV_BG = ['#d9f3e8', '#d6f3ee', '#ffe9dc', '#cdeee0', '#fff3cf'];
+const AV_BG = ['#d8e5f4', '#d5e1f4', '#ffe9dc', '#ccdcef', '#fff3cf'];
 export const avBg = (id = '') => AV_BG[(id.charCodeAt(0) + id.charCodeAt(id.length - 1)) % AV_BG.length];
 
 /** 카드 왼쪽 위 배지: 카테고리 이름 */
