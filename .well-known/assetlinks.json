@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.chamarou.twa",
+      "sha256_cert_fingerprints": [
+        "7A:BD:32:19:9C:68:B8:B1:40:62:DE:BA:B0:AC:09:0C:5E:A2:9D:06:63:3C:2B:9B:5F:1D:81:5E:6B:90:EF:01",
+        "6E:80:E7:C7:38:9D:C5:4D:9A:28:2B:A3:A9:24:D1:86:63:6F:B1:37:33:8C:51:95:94:B3:E9:E9:6B:3F:1B:22"
+      ]
+    }
+  }
+]
