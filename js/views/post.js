@@ -6,7 +6,7 @@ import { refreshPoints } from '../services/auth.js';
 import { photoImg, thumbUrl, removePostImages } from '../services/storage.js';
 import { avatarBadge } from '../components/avatarView.js';
 import { avBg, badgeText } from '../components/postCard.js';
-import { splitPost, joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT, CONTACT_MAX, CONTACT_HINT, telHref } from '../lib/content.js';
+import { splitPost, joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT, CONTACT_MAX, CONTACT_HINT, telHref, contactEnabled } from '../lib/content.js';
 import { mapLinks } from '../lib/maplinks.js';
 import { friendlyError } from '../lib/errors.js';
 import { loadRegions } from '../lib/regions.js';
@@ -176,7 +176,7 @@ export async function render({ params }) {
         h('div', { class: 'block-title' }, '제목'), titleIn,
         h('div', { class: 'block-title' }, '상세 내용'), ta,
         h('div', { class: 'block-title' }, '위치 (지명·주소)'), placeIn, h('p', { class: 'hint place-hint' }, PLACE_HINT),
-        h('div', { class: 'block-title' }, '연락처 (선택)'), contactIn, h('p', { class: 'hint place-hint' }, CONTACT_HINT),
+        contactEnabled() || post.contact ? h('div', null, h('div', { class: 'block-title' }, '연락처 (선택)'), contactIn, h('p', { class: 'hint place-hint' }, CONTACT_HINT)) : '',
         order.length > 1 ? h('div', null, h('div', { class: 'block-title' }, '사진 순서 (◀ ▶ 로 옮기기, 맨 앞이 대표 사진)'), photosBox) : '',
         h('div', { style: { height: '10px' } }), save), { title: '글 수정' });
     }

@@ -27,3 +27,7 @@ export function telHref(v) {
   const t = String(v || '').trim();
   return /^[+]?[0-9][0-9\-\s()]{6,}$/.test(t) ? `tel:${t.replace(/[^0-9+]/g, '')}` : null;
 }
+
+// 연락처 입력은 개인정보처리방침 공지(12/15) 후 7일이 지난 시행일부터 열려요. (한국 시간 기준 날짜. 앞당기거나 미루려면 이 날짜만 바꾸세요)
+export const CONTACT_START = '2026-12-23';
+export const contactEnabled = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) >= CONTACT_START;

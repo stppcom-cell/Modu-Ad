@@ -36,7 +36,8 @@ export async function render() {
       h('div', null, '📅 출석체크 포인트')),
     h('div', { class: 'col', style: { gap: '10px' } }, kakaoBtn, googleBtn,
       h('button', { class: 'btn ghost', onclick: () => go('/home') }, '로그인 없이 둘러보기')),
-    h('p', { class: 'legal' }, '시작하면 ',
+    h('p', { class: 'legal' }, '만 18세 이상이며, 시작하면 ',
+      h('a', { href: 'terms.html', target: '_blank', rel: 'noopener' }, '이용약관'), '과 ',
       h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, '개인정보처리방침'),
       '에 동의하는 것으로 봅니다.'));
   return { el };
