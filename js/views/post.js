@@ -7,7 +7,7 @@ import { photoImg, thumbUrl, removePostImages } from '../services/storage.js';
 import { subbar } from '../components/tabbar.js';
 import { avatarBadge } from '../components/avatarView.js';
 import { avBg, badgeText } from '../components/postCard.js';
-import { splitPost, joinPost, TITLE_MAX, BODY_MAX } from '../lib/content.js';
+import { splitPost, joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT } from '../lib/content.js';
 import { mapLinks } from '../lib/maplinks.js';
 import { friendlyError } from '../lib/errors.js';
 import { loadRegions } from '../lib/regions.js';
@@ -184,7 +184,7 @@ export async function render({ params }) {
       const ctl = openSheet(h('div', { class: 'sheet-body' },
         h('div', { class: 'block-title' }, '제목'), titleIn,
         h('div', { class: 'block-title' }, '상세 내용'), ta,
-        h('div', { class: 'block-title' }, '위치 (지명·주소)'), placeIn,
+        h('div', { class: 'block-title' }, '위치 (지명·주소)'), placeIn, h('p', { class: 'hint place-hint' }, PLACE_HINT),
         order.length > 1 ? h('div', null, h('div', { class: 'block-title' }, '사진 순서 (◀ ▶ 로 옮기기, 맨 앞이 대표 사진)'), photosBox) : '',
         h('div', { style: { height: '10px' } }), save), { title: '글 수정' });
     }
@@ -280,8 +280,9 @@ export async function render({ params }) {
 
     fill(root,
       subbar('글 보기', { right: menuBtn }),
-      h('div', { class: 'detail-sheet nophoto' },
+      h('div', { class: `detail-sheet nophoto ${strip ? '' : 'no-photo-wide'}` },
         strip,
+        h('div', { class: 'd-info' },   // PC: 오른쪽 칸 (사진은 왼쪽 칸)
         h('div', { class: 'tag-row' }, post.category ? h('span', { class: 'tag-badge' }, categoryById(post.category)?.name || '') : ''),
         titleEl,
         h('div', { class: 'd-author' },
@@ -296,7 +297,7 @@ export async function render({ params }) {
           h('button', { class: 'share-btn', 'aria-label': '공유', onclick: () => { const tt = splitPost(post.content).title; return shareLink({ title: tt || '참말로유', text: `[참말로유] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin}/#/post/${post.id}` }); } }, icon('share', 18), '공유')),
         bodyWrap,
         placeEl,
-        ownerBox),
+        ownerBox)),
       h('div', { class: 'detail-sheet comments-card' },
         h('div', { class: 'd-h' }, `댓글 ${fmtNum(post.comment_count)}`),
         input, h('div', { class: 'row between', style: { margin: '4px 0 10px' } }, cmtCount, sendBtn),

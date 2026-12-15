@@ -11,7 +11,7 @@ import { subbar } from '../components/tabbar.js';
 import { pickRegion } from '../components/regionPicker.js';
 import { loadRegions, regionFull } from '../lib/regions.js';
 import { friendlyError } from '../lib/errors.js';
-import { joinPost, TITLE_MAX, BODY_MAX } from '../lib/content.js';
+import { joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT } from '../lib/content.js';
 import { go } from '../router.js';
 
 const MAX_PHOTOS = 5;
@@ -125,6 +125,7 @@ export async function render() {
       h('div', { class: 'block-title' }, '제목'), titleIn,
       h('div', { class: 'block-title' }, '상세 내용'), ta, h('div', { class: 'row between', style: { marginTop: '4px' } }, h('span', { class: 'hint' }, '사진은 올릴 때 자동으로 작게 줄여져요'), count),
       h('div', { class: 'block-title' }, '위치 (지명이나 주소)'), placeIn,
+      h('p', { class: 'hint place-hint' }, PLACE_HINT),
       optBox,
       fileInput,
       h('p', { class: 'hint', style: { marginTop: '14px' } }, '올린 글은 신고가 쌓이면 자동으로 숨겨질 수 있어요. 불법·허위 광고는 금지예요.'),
