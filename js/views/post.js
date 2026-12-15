@@ -4,7 +4,6 @@ import { state, categoryById } from '../state.js';
 import * as api from '../services/api.js';
 import { refreshPoints } from '../services/auth.js';
 import { photoImg, thumbUrl, removePostImages } from '../services/storage.js';
-import { subbar } from '../components/tabbar.js';
 import { avatarBadge } from '../components/avatarView.js';
 import { avBg, badgeText } from '../components/postCard.js';
 import { splitPost, joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT } from '../lib/content.js';
@@ -21,16 +20,19 @@ const kst = (iso) => new Date(new Date(iso).getTime() + 9 * 3600e3);
 const fmtDate = (iso) => { const d = kst(iso); return `${d.getUTCFullYear()}.${p2(d.getUTCMonth() + 1)}.${p2(d.getUTCDate())}`; };
 const fmtDateTime = (iso) => { const d = kst(iso); return `${fmtDate(iso)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
 
+// 맨 위 "글 보기" 칸은 없앴어요. 폰에서만 작은 뒤로가기 화살표가 보여요 (PC는 위쪽 메뉴 사용)
+const backRow = () => h('div', { class: 'detail-back' }, h('button', { class: 'icon-btn', 'aria-label': '뒤로가기', onclick: () => back() }, icon('back', 24)));
+
 export async function render({ params }) {
   await loadRegions();
   const root = h('main', { class: 'page no-nav detail' });
-  add(root, subbar('글 보기'), h('div', { class: 'pad' }, h('div', { class: 'skeleton', style: { height: '260px' } })));
+  add(root, backRow(), h('div', { class: 'pad' }, h('div', { class: 'skeleton', style: { height: '260px' } })));
   const cleanups = [];
 
   (async () => {
     let post;
     try { post = await api.getPost(params.id); } catch (e) { toast(friendlyError(e)); }
-    if (!post) { fill(root, subbar('글 보기'), h('div', { class: 'empty-state' }, '삭제되었거나 볼 수 없는 글이에요.')); return; }
+    if (!post) { fill(root, backRow(), h('div', { class: 'empty-state' }, '삭제되었거나 볼 수 없는 글이에요.')); return; }
 
     // 열람 보상 (서버가 중복/한도 검사)
     const needLogin = () => { if (state.session) return false; toast('로그인이 필요해요'); go('/login'); return true; };
@@ -118,35 +120,22 @@ export async function render({ params }) {
       try { await api.addComment(post.id, text); input.value = ''; cmtCount.textContent = '0/500'; post.comment_count += 1; await loadComments(); } catch (e) { toast(friendlyError(e)); } finally { sendBtn.disabled = false; }
     });
 
-    // 더보기 메뉴 (내 글: 수정/삭제, 남의 글: 신고/차단)
-    const menuBtn = h('button', { class: 'icon-btn', 'aria-label': '더보기', onclick: () => { if (!needLogin()) openMenu(); } }, '⋯');
-    function openMenu() {
-      const body = h('div', { class: 'sheet-body col', style: { gap: '8px' } });
-      const ctl = openSheet(body, { title: '메뉴' });
-      if (post.is_mine) {
-        add(body, 
-          h('button', { class: 'btn ghost block', onclick: () => { ctl.close(); editContent(); } }, icon('edit', 18), '내용 수정'),
-          h('button', { class: 'btn danger block', onclick: async () => {
-            ctl.close();
-            if (!(await confirmDialog('이 글을 삭제할까요? 되돌릴 수 없어요.', { okText: '삭제', danger: true }))) return;
-            try { await api.deletePost(post.id); await removePostImages(post.image_paths || []); toast('삭제했어요'); back(); } catch (e) { toast(friendlyError(e)); }
-          } }, icon('trash', 18), '글 삭제'));
-      } else {
-        if (isAdmin) add(body,
-          h('button', { class: 'btn danger block', onclick: async () => {
-            ctl.close();
-            if (!(await confirmDialog('[관리자] 이 글을 삭제할까요? 되돌릴 수 없어요.', { okText: '삭제', danger: true }))) return;
-            try { await api.deletePost(post.id); await removePostImages(post.image_paths || []); toast('삭제했어요'); back(); } catch (e) { toast(friendlyError(e)); }
-          } }, icon('trash', 18), '글 삭제 (관리자)'));
-        add(body, 
-          h('button', { class: 'btn ghost block', onclick: () => { ctl.close(); reportFlow(); } }, icon('flag', 18), '신고하기'),
-          h('button', { class: 'btn ghost block', onclick: async () => {
-            ctl.close();
-            if (!(await confirmDialog(`${post.nickname}님을 차단할까요? 이 사용자의 글과 댓글이 보이지 않아요.`, { okText: '차단' }))) return;
-            try { await api.blockUser(post.author_id); toast('차단했어요'); back(); } catch (e) { toast(friendlyError(e)); }
-          } }, '이 사용자 차단'));
-      }
-    }
+    // 남의 글 버튼: 신고 · 작성자 차단 · (관리자) 삭제 — 위치 아래에 버튼으로 보여요. (내 글은 아래 수정/삭제 버튼)
+    const actionBox = h('div', { class: 'action-box' });
+    if (!post.is_mine) {
+      const removePost = async (msg) => {
+        if (!(await confirmDialog(msg, { okText: '삭제', danger: true }))) return;
+        try { await api.deletePost(post.id); await removePostImages(post.image_paths || []); toast('삭제했어요'); back(); } catch (e) { toast(friendlyError(e)); }
+      };
+      add(actionBox,
+        h('button', { class: 'btn outline-pill', onclick: () => { if (!needLogin()) reportFlow(); } }, icon('flag', 16), '신고'),
+        h('button', { class: 'btn outline-pill', onclick: async () => {
+          if (needLogin()) return;
+          if (!(await confirmDialog(`${post.nickname}님을 차단할까요? 이 사용자의 글과 댓글이 보이지 않아요.`, { okText: '차단' }))) return;
+          try { await api.blockUser(post.author_id); toast('차단했어요'); back(); } catch (e) { toast(friendlyError(e)); }
+        } }, '작성자 차단'),
+        isAdmin ? h('button', { class: 'btn outline-pill danger-pill', onclick: () => removePost('[관리자] 이 글을 삭제할까요? 되돌릴 수 없어요.') }, icon('trash', 16), '관리자 삭제') : '');
+    } else actionBox.classList.add('hidden');
     // 글 수정: 제목/내용 · 위치(지명·주소) · 사진 순서. 바뀐 것만 서버로 보내요.
     function editContent() {
       const { title: t0, body: b0 } = splitPost(post.content);
@@ -279,7 +268,7 @@ export async function render({ params }) {
     drawOwner();
 
     fill(root,
-      subbar('글 보기', { right: menuBtn }),
+      backRow(),
       h('div', { class: `detail-sheet nophoto ${strip ? '' : 'no-photo-wide'}` },
         strip,
         h('div', { class: 'd-info' },   // PC: 오른쪽 칸 (사진은 왼쪽 칸)
@@ -297,6 +286,7 @@ export async function render({ params }) {
           h('button', { class: 'share-btn', 'aria-label': '공유', onclick: () => { const tt = splitPost(post.content).title; return shareLink({ title: tt || '참말로유', text: `[참말로유] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin}/#/post/${post.id}` }); } }, icon('share', 18), '공유')),
         bodyWrap,
         placeEl,
+        actionBox,
         ownerBox)),
       h('div', { class: 'detail-sheet comments-card' },
         h('div', { class: 'd-h' }, `댓글 ${fmtNum(post.comment_count)}`),
