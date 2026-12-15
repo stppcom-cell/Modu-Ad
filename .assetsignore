@@ -1,0 +1,11 @@
+docs
+supabase
+tools
+scripts
+web
+.github
+README.md
+package.json
+package-lock.json
+capacitor.config.json
+node_modules
