@@ -7,7 +7,7 @@ import { state } from '../state.js';
 import { updateProfile, listMyPosts } from '../services/api.js';
 import { loadMyProfile, signOut, deleteMyAccount } from '../services/auth.js';
 import { tabbar } from '../components/tabbar.js';
-import { avatarBadge } from '../components/avatarView.js';
+import { avatarFull } from '../components/avatarView.js';
 import { pickRegion } from '../components/regionPicker.js';
 import { loadRegions, regionFull } from '../lib/regions.js';
 import { friendlyError } from '../lib/errors.js';
@@ -103,7 +103,7 @@ export async function render({ query } = {}) {
 
   add(root,
     h('div', { class: 'me-head' },
-      h('div', { class: 'me-av' }, avatarBadge(p.avatar, 104, '#d8e5f4'),
+      h('div', { class: 'me-av' }, avatarFull(p.avatar, 150),
         h('button', { class: 'cam', 'aria-label': '아바타 꾸미기', onclick: () => go('/avatar') }, icon('camera', 15))),
       h('div', { class: 'me-name' }, p.nickname, h('button', { 'aria-label': '프로필 수정', onclick: editProfile }, icon('edit', 16))),
       h('p', { class: 'muted small' }, regionFull(p.region_code)),

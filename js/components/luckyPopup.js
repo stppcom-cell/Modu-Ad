@@ -1,7 +1,7 @@
 // 출석체크 축하 팝업: 내 아바타가 기뻐하는 얼굴 + 직접 그린 선물상자·동전 그림 + 떨어지는 꽃가루.
 // 모든 그림은 직접 만든 단순 도형이라 저작권 걱정이 없어요.
 import { h, fmtNum, svgEl } from '../lib/dom.js';
-import { avatarBadge } from './avatarView.js';
+import { avatarFull } from './avatarView.js';
 import { state } from '../state.js';
 
 const BITS = ['🎉', '✨', '🎊', '⭐', '💚', '🪙'];
@@ -30,7 +30,7 @@ export function showCelebratePopup({ title = '출석 완료! 🎉', amount, line
     const overlay = h('div', { class: 'lucky-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': '출석체크 축하', onclick: (e) => { if (e.target === overlay) close(); } },
       h('div', { class: `lucky-card ${lucky ? 'is-lucky' : ''}` },
         confetti,
-        h('div', { class: 'lucky-face' }, avatarBadge(state.profile?.avatar, 150, '#d8e5f4', 'happy')),
+        h('div', { class: 'lucky-face' }, avatarFull(state.profile?.avatar, 130)),
         svgEl(GIFT_ART, 'lucky-art'),
         h('div', { class: 'lucky-title' }, title),
         h('div', { class: 'lucky-amount' }, `+${fmtNum(amount)}P`),

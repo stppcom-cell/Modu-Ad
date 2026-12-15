@@ -51,7 +51,7 @@ export function postCard(p, { onChanged } = {}) {
       h('div', { class: 'title' }, title),
       h('div', { class: 'foot' },
         h('div', { class: 'by' },
-          avatarBadge(p.avatar, 24, avBg(p.author_id)),
+          avatarBadge(p.avatar, 32, avBg(p.author_id)),
           h('span', { class: 't' }, h('b', null, p.nickname || '이웃'), ` · ${p.region_name || ''}${p.created_at ? ` · ${timeAgo(p.created_at)}` : ''}`)),
         likeBtn,
         h('span', { class: 'stat' }, icon('comment', 16), fmtNum(p.comment_count)))));

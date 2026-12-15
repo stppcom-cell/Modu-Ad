@@ -148,8 +148,8 @@
 
 /* 마이 */
 .me-head { padding: 24px 16px 6px; text-align: center; background: #fff; }
-.me-av { position: relative; width: 104px; height: 104px; margin: 0 auto 10px; }
-.me-av .avatar-wrap { box-shadow: 0 0 0 4px #fff, 0 0 0 7px #ceddef; }
+.me-av { position: relative; width: 150px; height: 203px; margin: 0 auto 10px; }
+.me-av .avatar-full { box-shadow: 0 0 0 4px #fff, 0 0 0 7px #ceddef; }
 .me-av .cam { position: absolute; right: -2px; bottom: 2px; width: 32px; height: 32px; border-radius: 50%; background: #152131; color: #fff; border: 3px solid #fff; display: grid; place-items: center; padding: 0; }
 .me-name { display: inline-flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 900; }
 .me-name button { border: 0; background: none; color: var(--muted); padding: 2px; display: inline-grid; }
@@ -431,7 +431,7 @@ b, strong, h1, h2, h3, h4 { font-weight: 800; }
 .d-author { flex-wrap: wrap; gap: 4px 10px; }
 .author-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: #eef4fa; border-radius: 999px; padding: 3px 12px 3px 4px; cursor: pointer; }
 .prof-sheet { display: grid; justify-items: center; gap: 10px; padding-bottom: 14px; }
-.prof-av { border-radius: 50%; overflow: hidden; background: #d8e5f4; border: 4px solid #fff; box-shadow: 0 6px 18px rgba(13, 59, 123, .22); }
+.prof-av { border-radius: 24px; overflow: hidden; line-height: 0; background: #d8e5f4; border: 4px solid #fff; box-shadow: 0 6px 18px rgba(13, 59, 123, .22); }
 .prof-name { font-family: var(--display); font-size: 24px; }
 .prof-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .prof-stats { display: flex; gap: 10px; width: 100%; }
@@ -513,3 +513,23 @@ b, strong, h1, h2, h3, h4 { font-weight: 800; }
 
 /* 배너 그림 왼쪽 가장자리를 부드럽게 (글자 쪽 배경과 자연스럽게 이어지도록) */
 .hero-banner .hb-art { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16%); mask-image: linear-gradient(90deg, transparent 0, #000 16%); }
+
+/* ===== 아바타 (아바타 팩) ===== */
+/* 꾸미기 화면: 그림을 크게 (팩 파일은 그대로 두고 화면 크기만 키워요) */
+.av-page .av { max-width: 560px; }
+.av-page .av .v { margin: 4px 0; }
+.av-page .av .v svg { width: min(78vw, 340px); height: auto; }
+.av-page .av .g { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+@media (min-width: 768px) { .av-page .av .v svg { width: 380px; } }
+.av-cost { position: sticky; bottom: 0; z-index: 12; margin: 10px 12px 0; padding: 10px 14px calc(10px + var(--safe-b)); border-radius: 16px 16px 0 0; background: #fff; border: 1.5px solid #cfdcf0; box-shadow: 0 -6px 18px rgba(13, 59, 123, .12); font-size: 14px; }
+.av-cost b { font-size: 18px; color: var(--primary-dark); }
+.av-cost small { display: block; margin-top: 2px; color: var(--muted); }
+.av-cost.short { border-color: #f0b3b0; background: #fff6f5; }
+.av-cost.short b, .av-cost.short span { color: #b3261e; }
+.av-admin-wrap { margin: 18px auto 8px; max-width: 560px; background: #fff7e6; border: 1.5px solid #ffe0a3; border-radius: 14px; padding: 10px 14px; }
+.av-admin-wrap summary { font-weight: 800; cursor: pointer; }
+.av-admin { display: grid; gap: 6px; margin-top: 8px; }
+.av-admin-row { display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 10px; padding: 6px 8px; }
+.av-admin-row .nm { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; }
+.av-admin-row .input { width: 86px; padding: 7px 8px; }
+.avatar-body { overflow: hidden; }

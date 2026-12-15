@@ -4,7 +4,7 @@ import { state, categoryById } from '../state.js';
 import * as api from '../services/api.js';
 import { refreshPoints } from '../services/auth.js';
 import { photoImg, thumbUrl, removePostImages } from '../services/storage.js';
-import { avatarBadge } from '../components/avatarView.js';
+import { avatarBadge, avatarFull } from '../components/avatarView.js';
 import { avBg, badgeText } from '../components/postCard.js';
 import { splitPost, joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT, CONTACT_MAX, CONTACT_HINT, telHref, contactEnabled } from '../lib/content.js';
 import { mapLinks } from '../lib/maplinks.js';
@@ -222,7 +222,7 @@ export async function render({ params }) {
         const u = await api.getPublicProfile(uid);
         if (!u) { fill(body, h('p', { class: 'muted' }, '정보를 찾지 못했어요.')); return; }
         fill(body,
-          h('div', { class: 'prof-av' }, avatarBadge(u.avatar, 96, avBg(uid))),
+          h('div', { class: 'prof-av' }, avatarFull(u.avatar, 120, avBg(uid))),
           h('div', { class: 'prof-name' }, u.nickname),
           h('div', { class: 'prof-tags' }, u.region_name ? h('span', { class: 'tag-badge' }, u.region_name) : ''),
           h('div', { class: 'prof-stats' }, h('div', null, h('b', null, fmtNum(u.post_count)), h('span', null, '광고')), h('div', null, h('b', null, fmtDate(u.created_at)), h('span', null, '가입일'))));
