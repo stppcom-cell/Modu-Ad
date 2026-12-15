@@ -103,7 +103,6 @@ export const isNicknameAvailable = (nick) => rpc('is_nickname_available', { p_ni
 export const getPointStatus = () => rpc('get_point_status');   // 한도·곧 사라질 포인트(서버에서 만료 정리도 해 줘요)
 export const getNotifications = () => rpc('get_notifications');
 export const markNotificationsRead = () => rpc('mark_notifications_read');
-export const changeAvatar = (avatar) => rpc('change_avatar', { p_avatar: avatar });
 
 export async function listLedger() {
   const { data, error } = await sb().from('point_ledger').select('delta,reason,created_at').order('created_at', { ascending: false }).limit(30);

@@ -4,9 +4,8 @@ import { state } from '../state.js';
 import { completeOnboarding, loadBasics, isNicknameAvailable } from '../services/api.js';
 import { loadMyProfile, signOut } from '../services/auth.js';
 import { pickRegion } from '../components/regionPicker.js';
-import { avatarEditor } from '../components/avatarEditor.js';
+import { loadPrices } from '../services/avatarApi.js';
 import { loadRegions, regionFull } from '../lib/regions.js';
-import { randomAvatar } from '../lib/avatar.js';
 import { friendlyError } from '../lib/errors.js';
 import { go } from '../router.js';
 
@@ -14,13 +13,14 @@ const NICK_RE = /^[0-9A-Za-z가-힣_]{2,12}$/;
 
 export async function render() {
   await loadRegions();
+  await loadPrices().catch(() => {});   // 무료/유료 표시를 서버 가격과 맞춰요
   let basicsError = null;
   if (!state.categories.length) {
     try { await loadBasics(); } catch (e) { basicsError = e; }
   }
   const d = {
     name: state.profile?.name || '', nickname: '', region: null,
-    interests: [], avatar: randomAvatar(), referral: sessionStorageGet('ref') || '',
+    interests: [], avatar: window.AvatarSystem.clean({}), referral: sessionStorageGet('ref') || '',
   };
   let step = 0;
   let editor = null;
@@ -97,12 +97,18 @@ export async function render() {
         }, `#${c.name}`))),
         nav(() => { step = 3; draw(); }, '다음', d.interests.length >= 1));
     } else {
-      editor = avatarEditor(d.avatar, { onChange: (v) => { d.avatar = v; } });
+      const AS = window.AvatarSystem;
+      const edBox = h('div');
+      // 가입 때는 포인트가 없어서 무료 아이템만 쓸 수 있어요 (유료는 가입 후 포인트로 구매)
+      editor = mountAvatar(edBox, d, () => { d.avatar = editor.getState(); toast('저장했어요! 아래 가입 완료를 눌러 주세요'); });
       const ref = h('input', { class: 'input', value: d.referral, maxlength: 12, placeholder: '친구 추천코드 (선택)', autocapitalize: 'none' });
       const finish = h('button', { class: 'btn primary grow', onclick: async () => {
         finish.disabled = true;
         try {
-          await completeOnboarding({ ...d, avatar: editor.value, referral: ref.value.trim().toLowerCase() });
+          const st = editor.getState();
+          const paid = AS.SLOTS.map((k) => AS.CATALOG.find((i) => i.id === st[k])).filter((i) => i && i.price > 0);
+          if (paid.length) { toast(`유료 아이템(${paid.map((i) => i.name).join(', ')})은 가입 후 포인트로 입을 수 있어요. 무료로 골라 주세요`); finish.disabled = false; return; }
+          await completeOnboarding({ ...d, avatar: st, referral: ref.value.trim().toLowerCase() });
           sessionStorageSet('ref', '');
           await loadMyProfile();
           state.showProfileBonus = true;   // 홈에서 "프로필 입력하면 +100P" 팝업을 띄워요
@@ -110,11 +116,10 @@ export async function render() {
           go('/home', { replace: true });
         } catch (e) { toast(friendlyError(e)); finish.disabled = false; }
       } }, '가입 완료');
-      add(body, h('h2', null, '나만의 아바타 만들기'), h('p', { class: 'muted', style: { margin: '6px 0 12px' } }, '가입할 때는 무료! 이후 변경은 포인트로 할 수 있어요.'),
-        editor.el,
-        h('div', { class: 'row gap', style: { margin: '12px 0' } }, h('button', { class: 'btn ghost grow', onclick: () => editor.randomize() }, icon('dice', 18), '랜덤 생성')),
+      add(body, h('h2', null, '나만의 아바타 만들기'), h('p', { class: 'muted', style: { margin: '6px 0 12px' } }, '가입할 때는 무료 아이템으로 꾸밀 수 있어요. 유료 아이템은 가입 후 포인트로 살 수 있어요.'),
+        edBox,
         h('div', { class: 'field' }, h('label', null, '추천코드 (선택)'), ref, h('span', { class: 'hint' }, '친구 코드를 입력하면 가입 선물 외에 500P를 더 받아요. (추천한 친구는 내가 프로필 추가 정보를 입력하거나 첫 광고를 올리면 1000P)')),
-        h('div', { class: 'row gap' }, h('button', { class: 'btn ghost', onclick: () => { d.avatar = editor.value; step = 2; draw(); } }, '이전'), finish));
+        h('div', { class: 'row gap' }, h('button', { class: 'btn ghost', onclick: () => { d.avatar = editor.getState(); step = 2; draw(); } }, '이전'), finish));
     }
   }
 
@@ -124,3 +129,8 @@ export async function render() {
 
 function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
 function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch { /* 무시 */ } }
+
+// 가입 화면용 꾸미기 도구 (아바타 팩). 포인트 0 · 구매 없음
+function mountAvatar(box, d, onSave) {
+  return window.AvatarEditor.mount(box, { state: d.avatar, points: 0, hidePoints: true, save: async () => onSave() });
+}

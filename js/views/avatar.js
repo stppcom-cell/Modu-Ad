@@ -1,39 +1,41 @@
-// 아바타 꾸미기 화면: 모든 부품 조정 + 랜덤 생성 + 포인트로 변경
-import { h, icon, toast, confirmDialog, fmtNum } from '../lib/dom.js';
-import { state } from '../state.js';
-import { changeAvatar } from '../services/api.js';
+// 아바타 꾸미기 화면: 그림·꾸미기 도구는 아바타 팩(js/avatar/avatar-widget.js)이 모두 해요.
+// 이 파일은 팩에 "내 정보(포인트·보유 아이템)"를 넣어 주고, 구매/저장을 서버에 보내는 연결만 해요.
+import { h, toast } from '../lib/dom.js';
+import { state, emit } from '../state.js';
 import { setPoints } from '../services/auth.js';
-import { avatarEditor } from '../components/avatarEditor.js';
+import { loadPrices, loadOwned, buyItem, saveAvatar } from '../services/avatarApi.js';
 import { subbar } from '../components/tabbar.js';
 import { friendlyError } from '../lib/errors.js';
-import { sanitizeAvatar } from '../lib/avatar.js';
+
+const UNLIMITED = 1000000000;   // 관리자는 포인트가 차감되지 않아요 (서버가 확인)
 
 export async function render() {
-  const cost = state.settings.avatar_change_cost ?? 150;
-  const original = JSON.stringify(sanitizeAvatar(state.profile.avatar));
-  let editor;
-  const saveBtn = h('button', { class: 'btn blue' }, h('span', { class: 'coin', style: { width: '22px', height: '22px', fontSize: '12px' } }, 'P'), `포인트로 변경 ${fmtNum(cost)}P`);
+  const box = h('div', { class: 'pad av-page' }, h('p', { class: 'muted center' }, '불러오는 중…'));
+  const el = h('main', { class: 'page no-nav' }, subbar('아바타 꾸미기'), box);
 
-  saveBtn.addEventListener('click', async () => {
-    if (JSON.stringify(sanitizeAvatar(editor.value)) === original) return toast('바뀐 부분이 없어요');
-    if (state.profile.points < cost) return toast(`포인트가 부족해요 (보유 ${fmtNum(state.profile.points)}P)`);
-    if (!(await confirmDialog(`${fmtNum(cost)}P를 사용해서 아바타를 바꿀까요?`, { okText: '변경하기' }))) return;
-    saveBtn.disabled = true;
+  (async () => {
     try {
-      const left = await changeAvatar(editor.value);
-      state.profile.avatar = sanitizeAvatar(editor.value);
-      setPoints(left);
-      toast('아바타를 바꿨어요! ✨');
-      history.back();
-    } catch (e) { toast(friendlyError(e)); saveBtn.disabled = false; }
-  });
-
-  editor = avatarEditor(state.profile.avatar);
-  const el = h('main', { class: 'page no-nav' },
-    subbar('아바타 꾸미기', { right: h('span', { class: 'badge' }, `${fmtNum(state.profile.points)}P`) }),
-    editor.el,
-    h('div', { class: 'av-footer' },
-      h('button', { class: 'btn ghost', onclick: () => editor.randomize() }, '랜덤 생성 ', icon('dice', 18)),
-      saveBtn));
+      await loadPrices().catch(() => {});   // 가격표를 못 불러와도 기본 가격으로 열려요 (구매 때 서버가 진짜 가격으로 검사)
+      const owned = await loadOwned();
+      const admin = !!state.profile.is_admin;
+      box.replaceChildren();
+      window.AvatarEditor.mount(box, {
+        state: state.profile.avatar || {},
+        owned,
+        points: admin ? UNLIMITED : (state.profile.points || 0),
+        hidePoints: admin,
+        buy: async (id) => {
+          const left = await buyItem(id);
+          if (!admin) setPoints(left);
+          return { points: admin ? UNLIMITED : left };
+        },
+        save: async (avatar) => {
+          await saveAvatar(avatar);
+          state.profile.avatar = avatar;
+          emit('profile', state.profile);
+        },
+      });
+    } catch (e) { box.replaceChildren(h('p', { class: 'muted center' }, friendlyError(e))); toast(friendlyError(e)); }
+  })();
   return { el };
 }

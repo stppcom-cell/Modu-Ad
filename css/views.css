@@ -146,26 +146,6 @@
 .ledger-row .minus { color: var(--danger); font-weight: 800; }
 .ref-code { font-size: 26px; font-weight: 900; letter-spacing: 3px; background: #fff; border: 2px dashed #99b7db; border-radius: 14px; padding: 10px; text-align: center; color: var(--primary-dark); }
 
-/* 아바타 꾸미기 */
-.av-stage { background: linear-gradient(180deg, #d5e3f3, #f3f7fb); display: grid; place-items: center; padding: 14px 0 6px; position: relative; overflow: hidden; }
-.av-stage .stage-svg { width: 150px; }
-.av-panel { background: #fff; border-radius: 22px 22px 0 0; padding: 12px 14px 18px; margin-top: -10px; position: relative; box-shadow: 0 -6px 20px #5b6fb01a; }
-.av-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
-.av-tabs button { border: 0; background: none; padding: 10px 12px; font-weight: 800; color: #798493; white-space: nowrap; position: relative; }
-.av-tabs button.on { color: var(--primary-dark); }
-.av-tabs button.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 3px; background: var(--blue); border-radius: 3px; }
-.opt-title { font-weight: 800; font-size: 14px; margin: 14px 0 8px; }
-.opt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; }
-.opt { aspect-ratio: 1; border-radius: 14px; border: 2px solid transparent; background: #f8e9dc; display: grid; place-items: center; padding: 2px; overflow: hidden; }
-.opt.sel { border-color: var(--primary); background: #dfeaf8; }
-.opt svg { width: 100%; height: 100%; }
-.swatches { display: flex; gap: 10px; flex-wrap: wrap; }
-.swatch { width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px #d3d9e0; }
-.swatch.sel { box-shadow: 0 0 0 3px var(--primary); }
-.acc-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.av-footer { position: sticky; bottom: 0; background: #fff; padding: 10px 14px calc(10px + var(--safe-b)); display: flex; gap: 10px; border-top: 1px solid var(--line); z-index: 5; }
-.av-footer .btn { flex: 1; padding: 14px; border-radius: 22px; }
-
 /* 마이 */
 .me-head { padding: 24px 16px 6px; text-align: center; background: #fff; }
 .me-av { position: relative; width: 104px; height: 104px; margin: 0 auto 10px; }

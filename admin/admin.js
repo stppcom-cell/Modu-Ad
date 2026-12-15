@@ -4,6 +4,7 @@ import { h, toast, timeAgo, confirmDialog } from '../js/lib/dom.js';
 import { initSupabase, sb } from '../js/lib/supabase.js';
 import { state } from '../js/state.js';
 import * as api from '../js/services/api.js';
+import { loadPrices, setItemPrice } from '../js/services/avatarApi.js';
 
 const app = document.getElementById('app');
 const REASON = { spam: '스팸', illegal: '불법', abuse: '욕설/비방', fraud: '사기', other: '기타' };
@@ -28,6 +29,7 @@ async function load() {
   const list = h('div');
   const reportsPane = h('div', null, h('h3', { style: { margin: '4px 0 8px' } }, '신고 목록'), list);
   const usersPane = h('div', { class: 'hidden' });
+  const avatarPane = h('div', { class: 'hidden' });
   const userList = h('div');
   const q = h('input', { class: 'input', placeholder: '닉네임 또는 이메일로 검색', maxlength: 40, 'aria-label': '회원 검색' });
   const tabBtn = (label, on, fn) => h('button', { class: on ? 'on' : '', onclick: fn }, label);
@@ -35,7 +37,9 @@ async function load() {
   function showTab(t) {
     reportsPane.classList.toggle('hidden', t !== 'reports');
     usersPane.classList.toggle('hidden', t !== 'users');
-    tabsEl.replaceChildren(tabBtn('신고', t === 'reports', () => showTab('reports')), tabBtn('회원관리', t === 'users', () => showTab('users')));
+    avatarPane.classList.toggle('hidden', t !== 'avatar');
+    if (t === 'avatar') drawAvatarPrices();
+    tabsEl.replaceChildren(tabBtn('신고', t === 'reports', () => showTab('reports')), tabBtn('회원관리', t === 'users', () => showTab('users')), tabBtn('아바타 가격', t === 'avatar', () => showTab('avatar')));
   }
   showTab('reports');
   const num = (v) => Number(v).toLocaleString('ko-KR');
@@ -60,6 +64,28 @@ async function load() {
   }
   q.addEventListener('input', (() => { let t; return () => { clearTimeout(t); t = setTimeout(drawUsers, 400); }; })());
   usersPane.append(h('h3', { style: { margin: '4px 0 8px' } }, '회원 포인트 지급'), q, h('div', { style: { height: '10px' } }), userList);
+  // ----- 아바타 아이템 가격 (바꾸면 서버가 관리자인지 확인한 뒤 저장해요) -----
+  const SLOT_NAME = { hair: '머리', eyes: '눈', mouth: '입', top: '상의', bottom: '하의', shoes: '신발', head: '모자', face: '안경', neck: '목', hand: '손', back: '등' };
+  async function drawAvatarPrices() {
+    const AS = window.AvatarSystem;
+    try { await loadPrices(); } catch { avatarPane.replaceChildren(h('p', { class: 'muted' }, '가격표를 불러오지 못했어요.')); return; }
+    const rows = AS.SLOTS.flatMap((slot) => {
+      const items = AS.CATALOG.filter((i) => i.slot === slot);
+      return [h('h4', { style: { margin: '14px 0 6px' } }, SLOT_NAME[slot] || slot), ...items.map((it) => {
+        const inp = h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: 0, max: 100000, value: it.price, style: { width: '110px' }, 'aria-label': `${it.name} 가격` });
+        const save = async (v) => {
+          if (!Number.isInteger(v) || v < 0 || v > 100000) return toast('0~100000 사이 숫자로 입력해 주세요');
+          try { await setItemPrice(it.id, v); it.price = v; inp.value = v; toast(`${it.name} → ${v}P`); } catch { toast('실패했어요 (관리자만 가능)'); }
+        };
+        return h('div', { class: 'card pad', style: { marginBottom: '6px' } }, h('div', { class: 'adm-user' },
+          h('div', { class: 'grow' }, h('b', null, it.name), h('div', { class: 'muted small' }, it.id)),
+          inp, h('span', null, 'P'),
+          h('button', { class: 'btn small ghost', onclick: () => save(0) }, '무료'),
+          h('button', { class: 'btn small primary', onclick: () => save(parseInt(inp.value, 10)) }, '저장')));
+      })];
+    });
+    avatarPane.replaceChildren(h('h3', { style: { margin: '4px 0 4px' } }, '아바타 아이템 가격'), h('p', { class: 'muted small' }, '무료(0P)로 바꾸면 모두가 바로 쓸 수 있어요. 이미 산 사람은 그대로 유지돼요.'), ...rows);
+  }
   const draw = async () => {
     const rows = await api.adminReports();
     list.replaceChildren(...(rows.length ? rows.map((r) => h('div', { class: 'card pad', style: { marginBottom: '10px', opacity: r.handled ? 0.6 : 1 } },
@@ -83,7 +109,7 @@ async function load() {
     h('div', { class: 'row gap', style: { margin: '12px 0', flexWrap: 'wrap' } },
       ...[['회원', stats.users], ['공개 글', stats.posts], ['숨김 글', stats.hidden_posts], ['미처리 신고', stats.open_reports]]
         .map(([k, v]) => h('div', { class: 'card pad', style: { flex: '1', minWidth: '110px', textAlign: 'center' } }, h('div', { class: 'muted small' }, k), h('b', { style: { fontSize: '22px' } }, v)))),
-    tabsEl, reportsPane, usersPane));
+    tabsEl, reportsPane, usersPane, avatarPane));
   draw();
   drawUsers();
 }
