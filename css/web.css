@@ -69,3 +69,9 @@
   .detail .detail-sheet:not(.comments-card) { margin-top: 20px; }
   .detail .detail-sheet .d-info { top: 88px; max-height: calc(100vh - 108px); }
 }
+
+/* 글 상세: 글 아래 포인트 안내 + 연락처 */
+.detail .reward-note { margin: 16px 0 0; justify-content: center; text-align: center; background: #eef4fb; color: #435063; }
+.contact-val { display: block; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; font-weight: 900; font-size: 20px; color: var(--primary-dark); text-decoration: underline; word-break: break-all; }
+span.contact-val { text-decoration: none; color: var(--text); }
+.contact-login { width: 100%; text-align: left; background: #fff; border: 1.5px dashed #99b7db; border-radius: 14px; padding: 12px 14px; font-weight: 800; color: var(--primary-dark); }

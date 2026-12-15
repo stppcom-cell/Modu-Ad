@@ -18,3 +18,12 @@ export function splitPost(content) {
 
 // 위치 입력칸 아래에 보여줄 안내 (글 쓰기 / 글 수정 공통). 지도 검색은 글자를 그대로 검색하기 때문에 정확해야 찾아져요.
 export const PLACE_HINT = '📍 지도에서 검색되려면 정확한 주소(도로명·지번)나 정확한 상호·건물 이름을 적어 주세요. 예) 부산 동래구 여고북로 188 (층·호수는 빼고 쓰면 더 잘 찾아요)';
+
+// 연락처(선택): 전화번호 또는 카카오톡 ID 등. 최대 30자, 로그인한 회원에게만 보여요.
+export const CONTACT_MAX = 30;
+export const CONTACT_HINT = '전화번호나 카카오톡 ID 등을 적어 두면 관심 있는 사람이 바로 연락할 수 있어요. 글을 보는 로그인 회원에게 공개돼요. (선택)';
+/** 전화번호처럼 생겼으면 tel: 주소를 돌려줘요 (아니면 null → 그냥 글자로만 보여줘요) */
+export function telHref(v) {
+  const t = String(v || '').trim();
+  return /^[+]?[0-9][0-9\-\s()]{6,}$/.test(t) ? `tel:${t.replace(/[^0-9+]/g, '')}` : null;
+}

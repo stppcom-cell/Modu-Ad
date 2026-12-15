@@ -11,7 +11,7 @@ import { subbar } from '../components/tabbar.js';
 import { pickRegion } from '../components/regionPicker.js';
 import { loadRegions, regionFull } from '../lib/regions.js';
 import { friendlyError } from '../lib/errors.js';
-import { joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT } from '../lib/content.js';
+import { joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT, CONTACT_MAX, CONTACT_HINT } from '../lib/content.js';
 import { go } from '../router.js';
 
 const MAX_PHOTOS = 5;
@@ -20,7 +20,7 @@ export async function render() {
   await loadRegions();
   const d = {
     title: '', body: '', category: state.profile.interests?.[0] || null,
-    region: state.profile.region_code, files: [], place: '',
+    region: state.profile.region_code, files: [], place: '', contact: '',
   };
   const unlimited = !!state.profile.is_admin;   // 관리자: 포인트 없이 무제한 (서버가 한 번 더 확인)
   const cost = state.settings.post_cost ?? 100;
@@ -34,6 +34,8 @@ export async function render() {
   const optBox = h('div');
   const placeIn = h('input', { class: 'input', maxlength: 80, placeholder: '예: 해운대 달맞이길 / 부산 해운대구 우동 123', 'aria-label': '위치(지명이나 주소)' });
   placeIn.addEventListener('input', () => { d.place = placeIn.value; });
+  const contactIn = h('input', { class: 'input', maxlength: CONTACT_MAX, placeholder: '예: 010-1234-5678 / 카카오톡 ID', inputmode: 'text', autocomplete: 'off', 'aria-label': '연락처(선택)' });
+  contactIn.addEventListener('input', () => { d.contact = contactIn.value; });
   const submit = h('button', { class: 'btn primary' });
 
   titleIn.addEventListener('input', () => { d.title = titleIn.value; });
@@ -97,7 +99,7 @@ export async function render() {
       try {
         await api.createPost({
           content: joinPost(title, d.body), category: d.category, region: d.region, imagePaths: paths,
-          placeName: d.place.trim() || null, lat: null, lng: null,
+          placeName: d.place.trim() || null, contact: d.contact.trim() || null, lat: null, lng: null,
         });
       } catch (e) {
         await removeFiles(paths.flatMap((p) => [p, p.replace(/\.(webp|jpg)$/, '_t.$1')])); // 글 등록이 실패하면 사진도 정리
@@ -126,6 +128,8 @@ export async function render() {
       h('div', { class: 'block-title' }, '상세 내용'), ta, h('div', { class: 'row between', style: { marginTop: '4px' } }, h('span', { class: 'hint' }, '사진은 올릴 때 자동으로 작게 줄여져요'), count),
       h('div', { class: 'block-title' }, '위치 (지명이나 주소)'), placeIn,
       h('p', { class: 'hint place-hint' }, PLACE_HINT),
+      h('div', { class: 'block-title' }, '연락처 (선택)'), contactIn,
+      h('p', { class: 'hint place-hint' }, CONTACT_HINT),
       optBox,
       fileInput,
       h('p', { class: 'hint', style: { marginTop: '14px' } }, '올린 글은 신고가 쌓이면 자동으로 숨겨질 수 있어요. 불법·허위 광고는 금지예요.'),

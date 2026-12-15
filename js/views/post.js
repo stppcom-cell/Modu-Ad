@@ -6,7 +6,7 @@ import { refreshPoints } from '../services/auth.js';
 import { photoImg, thumbUrl, removePostImages } from '../services/storage.js';
 import { avatarBadge } from '../components/avatarView.js';
 import { avBg, badgeText } from '../components/postCard.js';
-import { splitPost, joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT } from '../lib/content.js';
+import { splitPost, joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT, CONTACT_MAX, CONTACT_HINT, telHref } from '../lib/content.js';
 import { mapLinks } from '../lib/maplinks.js';
 import { friendlyError } from '../lib/errors.js';
 import { loadRegions } from '../lib/regions.js';
@@ -142,7 +142,8 @@ export async function render({ params }) {
       const titleIn = h('input', { class: 'input', maxlength: TITLE_MAX, 'aria-label': '제목' });
       const ta = h('textarea', { class: 'textarea', maxlength: BODY_MAX, 'aria-label': '상세 내용' });
       const placeIn = h('input', { class: 'input', maxlength: 80, placeholder: '예: 부산 해운대구 우동 123', 'aria-label': '위치' });
-      titleIn.value = t0; ta.value = b0; placeIn.value = post.place_name || '';
+      const contactIn = h('input', { class: 'input', maxlength: CONTACT_MAX, placeholder: '예: 010-1234-5678 / 카카오톡 ID', 'aria-label': '연락처' });
+      titleIn.value = t0; ta.value = b0; placeIn.value = post.place_name || ''; contactIn.value = post.contact || '';
       let order = [...(post.image_paths || [])];
       const photosBox = h('div', { class: 'thumbs reorder' });
       const drawOrder = () => fill(photosBox, ...order.map((pth, i) => h('div', { class: `thumb ${i === 0 ? 'first' : ''}` },
@@ -156,24 +157,26 @@ export async function render({ params }) {
         if (!title) return toast('제목을 입력해 주세요');
         const content = joinPost(title, ta.value);
         const place = placeIn.value.trim() || null;
+        const contact = contactIn.value.trim() || null;
         save.disabled = true;
         try {
-          if (content !== post.content || place !== (post.place_name || null)) {
-            await api.updatePost(post.id, { content, place_name: place });
-            post.content = content; post.place_name = place;
+          if (content !== post.content || place !== (post.place_name || null) || contact !== (post.contact || null)) {
+            await api.updatePost(post.id, { content, place_name: place, contact });
+            post.content = content; post.place_name = place; post.contact = contact; post.has_contact = !!contact;
           }
           if (order.join('|') !== (post.image_paths || []).join('|')) {
             await api.reorderImages(post.id, order);
             post.image_paths = order;
             fill(strip, ...order.map((pp, i) => photoImg(pp, { eager: i === 0, alt: `첨부 사진 ${i + 1}` })));
           }
-          drawContent(); drawPlace(); ctl.close(); toast('수정했어요');
+          drawContent(); drawPlace(); drawContact(); ctl.close(); toast('수정했어요');
         } catch (e) { toast(friendlyError(e)); save.disabled = false; }
       } }, '저장');
       const ctl = openSheet(h('div', { class: 'sheet-body' },
         h('div', { class: 'block-title' }, '제목'), titleIn,
         h('div', { class: 'block-title' }, '상세 내용'), ta,
         h('div', { class: 'block-title' }, '위치 (지명·주소)'), placeIn, h('p', { class: 'hint place-hint' }, PLACE_HINT),
+        h('div', { class: 'block-title' }, '연락처 (선택)'), contactIn, h('p', { class: 'hint place-hint' }, CONTACT_HINT),
         order.length > 1 ? h('div', null, h('div', { class: 'block-title' }, '사진 순서 (◀ ▶ 로 옮기기, 맨 앞이 대표 사진)'), photosBox) : '',
         h('div', { style: { height: '10px' } }), save), { title: '글 수정' });
     }
@@ -225,6 +228,19 @@ export async function render({ params }) {
           h('div', { class: 'prof-stats' }, h('div', null, h('b', null, fmtNum(u.post_count)), h('span', null, '광고')), h('div', null, h('b', null, fmtDate(u.created_at)), h('span', null, '가입일'))));
       } catch (e) { fill(body, h('p', { class: 'muted' }, friendlyError(e))); }
     }
+
+    // 연락처: 로그인한 회원에게만 보여요 (전화번호면 눌러서 바로 전화)
+    const contactEl = h('div', { class: 'place-box' });
+    function drawContact() {
+      if (!post.has_contact && !post.contact) { contactEl.classList.add('hidden'); return; }
+      contactEl.classList.remove('hidden');
+      const href = post.contact ? telHref(post.contact) : null;
+      fill(contactEl, h('div', { class: 'place-card' }, h('div', { class: 'pc-label' }, '연락처'),
+        post.contact
+          ? (href ? h('a', { class: 'contact-val', href }, post.contact) : h('span', { class: 'contact-val' }, post.contact))
+          : h('button', { class: 'contact-login', onclick: () => go('/login') }, '🔒 로그인하면 연락처를 볼 수 있어요')));
+    }
+    drawContact();
 
     const placeEl = h('div', { class: 'place-box' });
     function drawPlace() {
@@ -278,13 +294,14 @@ export async function render({ params }) {
           h('span', { class: 'meta' }, `${post.region_name || ''} · ${fmtDateTime(post.created_at)} (${timeAgo(post.created_at)})`),
           h('button', { class: 'author-chip', 'aria-label': `${post.nickname} 프로필 보기`, onclick: () => showProfile(post.author_id) },
             avatarBadge(post.avatar, 34, avBg(post.author_id)), h('b', null, post.nickname))),
-        rewardBox,
         h('div', { class: 'post-actions' },
           h('span', { class: 'like-wrap' }, likeBtn),
           h('span', { class: 'stat-mini' }, icon('comment', 17), `댓글 ${fmtNum(post.comment_count)}`),
           viewEl,
           h('button', { class: 'share-btn', 'aria-label': '공유', onclick: () => { const tt = splitPost(post.content).title; return shareLink({ title: tt || '참말로유', text: `[참말로유] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin}/#/post/${post.id}` }); } }, icon('share', 18), '공유')),
         bodyWrap,
+        rewardBox,   // 글 아래: "이 글의 열람 포인트를 받았어요" 여부
+        contactEl,
         placeEl,
         actionBox,
         ownerBox)),
