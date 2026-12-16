@@ -1,19 +1,29 @@
 // 포인트 안내 조각들: 300P 목표 진행바 / 곧 사라지는 포인트 / 보유 한도 안내
 import { h, fmtNum } from '../lib/dom.js';
 import { go } from '../router.js';
+import { state } from '../state.js';
 
-/** 광고 1개(기본 300P)를 올리기까지 얼마나 모았는지 보여주는 진행바 */
+/** 포인트 막대: 0 ~ 최대 보유(1,500P). 앞쪽 300P(광고 1개 등록 가능선)까지는 주황색, 넘으면 초록색으로 바뀌어요 */
 export function goalBar(points, goal, { unlimited = false } = {}) {
   if (unlimited) return h('div', { class: 'goal ok' }, h('div', { class: 'goal-text' }, h('b', null, '관리자 계정'), h('span', null, '포인트 없이 광고를 올릴 수 있어요')));
-  const pts = Math.max(0, points || 0);
-  const pct = Math.min(100, Math.round((pts / goal) * 100));
+  const cap = Math.max(state.settings.point_cap || 1500, goal);
+  const pts = Math.max(0, Math.min(points || 0, cap));
+  const goalPct = (goal / cap) * 100;
+  const ready = pts >= goal;
   const left = Math.max(goal - pts, 0);
-  return h('div', { class: `goal ${left === 0 ? 'ok' : ''}`, role: 'group', 'aria-label': '광고 등록 목표 포인트' },
+  const n = Math.floor(pts / goal);
+  return h('div', { class: `goal ${ready ? 'ok' : ''}`, role: 'group', 'aria-label': '내 포인트와 광고 등록 가능선' },
     h('div', { class: 'goal-text' },
-      h('b', null, left === 0 ? `${fmtNum(goal)}P 모았어요! 지금 광고를 올릴 수 있어요 🎉` : `광고 1개까지 ${fmtNum(left)}P 남았어요`),
-      h('span', null, `${fmtNum(pts)} / ${fmtNum(goal)}P`)),
-    h('div', { class: 'goal-track', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': goal, 'aria-valuenow': Math.min(pts, goal) },
-      h('div', { class: 'goal-fill', style: { width: `${pct}%` } })));
+      h('b', null, ready ? `광고를 올릴 수 있어요! ✅ (최대 ${fmtNum(n)}개)` : `광고 올리기까지 ${fmtNum(left)}P 남았어요`),
+      h('span', null, `${fmtNum(pts)} / ${fmtNum(cap)}P`)),
+    h('div', { class: 'goal-track', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': cap, 'aria-valuenow': pts },
+      h('div', { class: 'goal-zone', style: { width: `${goalPct}%` } }),                                              // 0~300P 구간 배경(주황 옅게)
+      h('div', { class: 'goal-fill low', style: { width: `${(Math.min(pts, goal) / cap) * 100}%` } }),                // 300P까지 채워진 부분(주황)
+      ready ? h('div', { class: 'goal-fill high', style: { left: `${goalPct}%`, width: `${((pts - goal) / cap) * 100}%` } }) : '',  // 300P 넘은 부분(초록)
+      h('i', { class: 'goal-mark', style: { left: `${goalPct}%` } })),
+    h('div', { class: 'goal-scale' },
+      h('span', { class: `at-goal ${ready ? 'on' : ''}`, style: { left: `${goalPct}%` } }, `${fmtNum(goal)}P 광고 등록 가능`),
+      h('span', { class: 'at-cap' }, `${fmtNum(cap)}P 최대`)));
 }
 
 const fmtDate = (iso) => {

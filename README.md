@@ -42,3 +42,6 @@ node scripts/dev-server.mjs   # http://localhost:5173
 ```
 ## 쓰인 오픈소스 (모두 무료 라이선스)
 Supabase JS (MIT), Leaflet (BSD-2), Capacitor (MIT), esbuild (MIT), OpenStreetMap 데이터 (ODbL, 화면에 출처 표시). 아바타 그림·아이콘·UI 는 모두 직접 그린 SVG/CSS 예요.
+
+
+> 배포 구조(루트 서빙, config.js·vendor 위치)는 docs/15_배포구조_config_vendor.md 를 먼저 보세요.

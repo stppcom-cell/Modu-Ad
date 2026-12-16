@@ -1,4 +1,5 @@
 // 아주 단순한 주소(#/home 등) 기반 화면 전환기
+import { emit } from './state.js';
 const routes = new Map();
 let cleanup = null;
 let root = null;
@@ -44,6 +45,7 @@ export async function render() {
     if (out?.el) root.append(out.el);
     cleanup = out?.cleanup || null;
     window.scrollTo(0, out?.scroll || 0);
+    emit('route');   // 위쪽 메뉴(PC) 등이 화면이 바뀐 걸 알 수 있게
     return null;
   }
   return go('/home', { replace: true });

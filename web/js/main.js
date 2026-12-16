@@ -8,6 +8,7 @@ import { route, startRouter, render as rerender } from './router.js';
 import { toast } from './lib/dom.js';
 import { friendlyError } from './lib/errors.js';
 import { signOut } from './services/auth.js';
+import { mountWebHeader } from './components/webHeader.js';
 
 const app = document.getElementById('app');
 const splash = document.getElementById('splash');
@@ -106,6 +107,8 @@ async function boot() {
     }
   });
 
+  const wh = document.getElementById('webhead');
+  if (wh) mountWebHeader(wh);   // PC 위쪽 메뉴 (폰에서는 CSS 로 숨겨져요)
   await startRouter(app, guard);
   hideSplash();
 }

@@ -77,11 +77,28 @@ export async function refreshPoints() {
   return state.profile?.points ?? 0;
 }
 
-/** 계정 삭제(회원 탈퇴): 서버 함수가 DB 정보·사진·로그인 연동을 모두 지워요 */
+/** 내 사진 파일 지우기 (내 폴더 삭제 권한이 있어요). 실패해도 탈퇴는 계속 진행 */
+async function removeMyPhotos() {
+  try {
+    const { data } = await sb().from('posts').select('image_paths').eq('author_id', state.profile.id);
+    const paths = (data || []).flatMap((r) => r.image_paths || []).flatMap((p) => [p, p.replace(/\.(webp|jpg)$/, '_t.$1')]);
+    for (let i = 0; i < paths.length; i += 100) await sb().storage.from('post-images').remove(paths.slice(i, i + 100));
+  } catch { /* 무시 */ }
+}
+
+/** 계정 삭제(회원 탈퇴): ① 서버 함수(delete-account)가 사진·DB·로그인 연동을 모두 지움
+ *  ② 서버 함수가 없거나 실패하면 DB 함수(delete_my_account, 019)로 직접 탈퇴 */
 export async function deleteMyAccount() {
-  const { data, error } = await sb().functions.invoke('delete-account', { body: { confirm: 'DELETE' } });
-  if (error) throw error;
-  if (!data?.ok) throw new Error('delete_failed');
+  let done = false;
+  try {
+    const { data, error } = await sb().functions.invoke('delete-account', { body: { confirm: 'DELETE' } });
+    done = !error && !!data?.ok;
+  } catch { done = false; }
+  if (!done) {
+    await removeMyPhotos();
+    const { error } = await sb().rpc('delete_my_account');
+    if (error) throw error;
+  }
   await sb().auth.signOut().catch(() => {});
   state.profile = null;
   state.homeCache = null;

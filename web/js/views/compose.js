@@ -5,13 +5,13 @@ import { state, categoryById } from '../state.js';
 import { goalBar } from '../components/pointGoal.js';
 import * as api from '../services/api.js';
 import { uploadImages, removeFiles } from '../services/storage.js';
+import { photoManager } from '../components/photoManager.js';
 import { refreshPoints } from '../services/auth.js';
-import { previewUrl } from '../lib/image.js';
 import { subbar } from '../components/tabbar.js';
 import { pickRegion } from '../components/regionPicker.js';
 import { loadRegions, regionFull } from '../lib/regions.js';
 import { friendlyError } from '../lib/errors.js';
-import { joinPost, TITLE_MAX, BODY_MAX } from '../lib/content.js';
+import { joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT, CONTACT_MAX, CONTACT_HINT, CONTACT_LOCK_NOTE, contactEnabled } from '../lib/content.js';
 import { go } from '../router.js';
 
 const MAX_PHOTOS = 5;
@@ -20,7 +20,7 @@ export async function render() {
   await loadRegions();
   const d = {
     title: '', body: '', category: state.profile.interests?.[0] || null,
-    region: state.profile.region_code, files: [], place: '',
+    region: state.profile.region_code, place: '', contact: '',
   };
   const unlimited = !!state.profile.is_admin;   // 관리자: 포인트 없이 무제한 (서버가 한 번 더 확인)
   const cost = state.settings.post_cost ?? 100;
@@ -30,36 +30,17 @@ export async function render() {
   const titleIn = h('input', { class: 'input', maxlength: TITLE_MAX, placeholder: '제목을 입력하세요', 'aria-label': '제목' });
   const ta = h('textarea', { class: 'textarea', placeholder: '자세한 내용을 적어 주세요', maxlength: BODY_MAX, 'aria-label': '상세 내용' });
   const count = h('span', { class: 'hint' }, `0 / ${BODY_MAX}`);
-  const photoBox = h('div');
   const optBox = h('div');
-  const placeIn = h('input', { class: 'input', maxlength: 80, placeholder: '예: 해운대 달맞이길 / 부산 해운대구 우동 123', 'aria-label': '위치(지명이나 주소)' });
+  const placeIn = h('input', { class: 'input', maxlength: 80, placeholder: '예: 부산 해운대구 우동 123 / 해운대역', 'aria-label': '위치(지명이나 주소)' });
   placeIn.addEventListener('input', () => { d.place = placeIn.value; });
+  const contactIn = h('input', { class: 'input', maxlength: CONTACT_MAX, placeholder: '예: 010-1234-5678 / 카카오톡 ID', inputmode: 'text', autocomplete: 'off', 'aria-label': '연락처(선택)' });
+  contactIn.addEventListener('input', () => { d.contact = contactIn.value; });
   const submit = h('button', { class: 'btn primary' });
 
   titleIn.addEventListener('input', () => { d.title = titleIn.value; });
   ta.addEventListener('input', () => { d.body = ta.value; count.textContent = `${ta.value.length} / ${BODY_MAX}`; });
 
-  const fileInput = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'hidden' });
-  fileInput.addEventListener('change', () => {
-    const picked = [...fileInput.files].filter((f) => f.type.startsWith('image/'));
-    const room = MAX_PHOTOS - d.files.length;
-    if (picked.length > room) toast(`사진은 최대 ${MAX_PHOTOS}장까지예요`);
-    picked.slice(0, room).forEach((f) => d.files.push({ file: f, url: previewUrl(f) }));
-    fileInput.value = '';
-    drawPhotos();
-  });
-
-  function drawPhotos() {
-    if (!d.files.length) {
-      fill(photoBox, h('button', { class: 'photo-drop', onclick: () => fileInput.click() },
-        icon('camera', 34), '사진을 업로드하세요', h('small', null, `최대 ${MAX_PHOTOS}장까지 등록 가능 · 자동으로 용량을 줄여 올려요`)));
-      return;
-    }
-    fill(photoBox, h('div', { class: 'thumbs' },
-      ...d.files.map((p, i) => h('div', { class: `thumb ${i === 0 ? 'first' : ''}` }, h('img', { src: p.url, alt: '' }),
-        h('button', { 'aria-label': '사진 삭제', onclick: () => { URL.revokeObjectURL(p.url); d.files.splice(i, 1); drawPhotos(); } }, icon('close', 14)))),
-      d.files.length < MAX_PHOTOS ? h('button', { class: 'add-photo', 'aria-label': '사진 추가', onclick: () => fileInput.click() }, icon('plus', 28)) : ''));
-  }
+  const pm = photoManager([], { max: MAX_PHOTOS });   // 사진 추가·삭제·순서 변경
 
   function drawOptions() {
     const cat = categoryById(d.category);
@@ -89,21 +70,22 @@ export async function render() {
   submit.addEventListener('click', async () => {
     const title = d.title.trim();
     if (!title) { toast('제목을 입력해 주세요'); titleIn.focus(); return; }
+    const files = pm.items().map((x) => x.file);
     submit.disabled = true;
-    submit.textContent = d.files.length ? '사진 올리는 중…' : '등록하는 중…';
+    submit.textContent = files.length ? '사진 올리는 중…' : '등록하는 중…';
     let paths = [];
     try {
-      if (d.files.length) paths = await uploadImages(d.files.map((x) => x.file), (i, n) => { submit.textContent = `사진 ${i}/${n}…`; });
+      if (files.length) paths = await uploadImages(files, (i, n) => { submit.textContent = `사진 ${i}/${n}…`; });
       try {
         await api.createPost({
           content: joinPost(title, d.body), category: d.category, region: d.region, imagePaths: paths,
-          placeName: d.place.trim() || null, lat: null, lng: null,
+          placeName: d.place.trim() || null, contact: d.contact.trim() || null, lat: null, lng: null,
         });
       } catch (e) {
         await removeFiles(paths.flatMap((p) => [p, p.replace(/\.(webp|jpg)$/, '_t.$1')])); // 글 등록이 실패하면 사진도 정리
         throw e;
       }
-      d.files.forEach((p) => URL.revokeObjectURL(p.url));
+      pm.revoke();
       await refreshPoints().catch(() => {});
       toast(unlimited ? '광고를 등록했어요! 🎉' : `광고를 등록했어요! 🎉 (-${fmtNum(cost)}P)`);
       state.homeFilter = null;
@@ -114,19 +96,21 @@ export async function render() {
     }
   });
 
-  drawPhotos(); drawOptions(); drawCostBox();
+  drawOptions(); drawCostBox();
   refreshPoints().then(drawCostBox).catch(() => {});   // 최신 포인트로 다시 확인
 
   add(root,
     subbar('광고 등록하기'),
     h('div', { class: 'pad' },
       costBox,
-      photoBox,
+      h('div', { class: 'block-title', style: { marginTop: 0 } }, '사진 (최대 5장)'), pm.el,
       h('div', { class: 'block-title' }, '제목'), titleIn,
       h('div', { class: 'block-title' }, '상세 내용'), ta, h('div', { class: 'row between', style: { marginTop: '4px' } }, h('span', { class: 'hint' }, '사진은 올릴 때 자동으로 작게 줄여져요'), count),
-      h('div', { class: 'block-title' }, '위치 (지명이나 주소)'), placeIn,
+      h('div', { class: 'block-title' }, '위치 (정확한 지명이나 주소)'), placeIn,
+      h('p', { class: 'hint place-hint' }, PLACE_HINT),
+      h('div', null, h('div', { class: 'block-title' }, '전화번호 / 연락처 (선택)'),
+        contactEnabled() ? h('div', null, contactIn, h('p', { class: 'hint place-hint' }, CONTACT_HINT)) : h('div', { class: 'contact-lock' }, CONTACT_LOCK_NOTE)),
       optBox,
-      fileInput,
       h('p', { class: 'hint', style: { marginTop: '14px' } }, '올린 글은 신고가 쌓이면 자동으로 숨겨질 수 있어요. 불법·허위 광고는 금지예요.'),
       h('div', { class: 'submit-bar' }, submit)));
   return { el: root };

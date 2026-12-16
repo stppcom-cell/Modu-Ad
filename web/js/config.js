@@ -2,7 +2,7 @@
 export const CONFIG = {
   "SUPABASE_URL": "https://xvknbxrkqkjjspvcsfif.supabase.co",
   "SUPABASE_ANON_KEY": "sb_publishable_SMWeitn9w5FbW2M4lMn9KA_Jv0nChYz",
-  "APP_URL": "https://modu-ad.stppcom.workers.dev/",
+  "APP_URL": "https://chamarou.com/",
   "ANDROID_SCHEME": "kr.app.modugwanggo",
   "CONTACT_EMAIL": "stppbabe@gmail.com",
   "OPERATOR_NAME": "하민규 (KoreaLink)"

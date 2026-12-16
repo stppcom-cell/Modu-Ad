@@ -69,6 +69,7 @@ const ICONS = {
   trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13',
   flag: 'M5 21V4 M5 4h12l-2 4 2 4H5',
   check: 'M5 12l5 5 9-10',
+  calendar: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
   copy: 'M9 9h11v11H9z M5 15V4h11',
   edit: 'M4 20h4L19 9l-4-4L4 16z',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',

@@ -17,14 +17,14 @@
     "android:open": "npx cap open android"
   },
   "dependencies": {
-    "@capacitor/android": "^6.1.2",
-    "@capacitor/app": "^6.0.1",
-    "@capacitor/browser": "^6.0.2",
-    "@capacitor/core": "^6.1.2",
-    "@capacitor/share": "^6.0.2"
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/share": "^8.0.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.1.2",
+    "@capacitor/cli": "^8.7.1",
     "@supabase/supabase-js": "^2.45.4",
     "esbuild": "^0.21.5"
   }
