@@ -48,6 +48,10 @@ const ART = {
   megaphone: `<path d="M10 25h10l24-12v38L20 39H10z" fill="#ffb347" stroke="${S}" stroke-width="3" ${W}/>
     <path d="M20 39l4 14h8l-3-12" fill="#ff8a3d" stroke="${S}" stroke-width="3" ${W}/>
     <path d="M50 24c4 3 4 13 0 16" fill="none" stroke="${S}" stroke-width="3.2" ${W}/>`,
+  // 별 / 동전 / 하트 (내 광고 · 보유 포인트 · 연속 출석 숫자 옆 그림)
+  star: `<path d="m32 5 8.6 17.6 19.4 2.8-14 13.7 3.3 19.3L32 49.300 14.700 58.400 18 39.100 4 25.400l19.400-2.800z" fill="#ffc83d" stroke="#e59a12" stroke-width="3" ${W}/>`,
+  coin: `<ellipse cx="32" cy="44" rx="22" ry="9" fill="#e59a12"/><path d="M10 28v16c0 5 10 9 22 9s22-4 22-9V28z" fill="#f6b21a"/><ellipse cx="32" cy="28" rx="22" ry="9" fill="#ffd45a" stroke="#e59a12" stroke-width="2.500"/><ellipse cx="32" cy="28" rx="12" ry="4.500" fill="#f6b21a"/>`,
+  heart: `<path d="M32 56S6 40 6 22a14 14 0 0 1 26-7 14 14 0 0 1 26 7c0 18-26 34-26 34z" fill="#ff6f91" stroke="#f2476a" stroke-width="3" ${W}/><path d="M17 20a7 7 0 0 1 8-5" fill="none" stroke="#fff" stroke-width="3.500" ${W} opacity=".7"/>`,
   // 톱니바퀴 (설정)
   gear: `<path d="M26 4h12l2 7 6 3 7-3 6 10-5 5v6l5 5-6 10-7-3-6 3-2 7H26l-2-7-6-3-7 3-6-10 5-5v-6l-5-5 6-10 7 3 6-3z" transform="translate(0 0) scale(.92) translate(3 2)" fill="#1b2a4a"/>
     <circle cx="32" cy="32" r="9" fill="#fff"/>`,
