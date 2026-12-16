@@ -2624,3 +2624,1268 @@ begin
   update public.posts set bumped_at = now() where id = p_post_id;
   return now();
 end $$;
+
+
+-- ===== 018 =====
+-- ============================================================
+-- 018: 개인/소상공인/기업/소식 개념 삭제 + 포인트 정책 2차 + 하트 알림
+--  1) 글의 "탭"(개인/소상공인/기업/소식), 회원 유형 개념 삭제 (칸은 남기되 더는 쓰지 않아요 → 옛 글은 그대로 보여요)
+--  2) 끌어올리기 = 150P (24시간 1회, 최상단 노출)
+--  3) 출석 랜덤 보너스: 기본 보너스에 +30P(1/60), 아주 드물게 +100P(1/500)
+--  4) 내 광고에 하트가 오면 앱 안 알림 (같은 글의 하트는 한 줄로 묶음 → 알림 폭탄 방지)
+--  5) 포인트 만료: 적립 14일 뒤 소멸 (곧 사라지는 포인트부터 먼저 사용) / 최대 보유 1,500P
+-- 여러 번 실행해도 안전해요. (017 다음에 실행)
+-- ============================================================
+
+-- 0) 정책 숫자 (코드 수정 없이 값만 바꾸면 돼요)
+insert into public.app_settings (key, value) values
+  ('bump_cost', '150'),
+  ('lucky_small_odds', '60'),        -- 출석 랜덤 +30P : 1/60
+  ('point_cap', '1500'),             -- 최대 보유 포인트
+  ('point_expire_days', '14'),       -- 적립 후 소멸까지 일수
+  ('point_expire_warn_days', '3')    -- 소멸 며칠 전부터 안내할지
+on conflict (key) do update set value = excluded.value;
+
+-- 1) 포인트 "묶음"(적립 건) 정보: 얼마가 남았고 언제 사라지는지
+alter table public.point_ledger add column if not exists remaining  integer not null default 0;
+alter table public.point_ledger add column if not exists expires_at timestamptz;
+create index if not exists point_ledger_lots_idx on public.point_ledger (user_id, expires_at) where remaining > 0;
+
+-- 기존 회원: 지금 가진 포인트를 "이월 포인트" 1건으로 묶어서 14일 뒤부터 소멸 시작 (딱 1번만 실행됨)
+do $$
+begin
+  if not exists (select 1 from public.app_settings where key = 'lots_migrated') then
+    insert into public.point_ledger (user_id, delta, reason, remaining, expires_at)
+    select id, 0, 'carryover', points, now() + make_interval(days => public.setting_int('point_expire_days', 14))
+      from public.profiles where points > 0 and not is_admin;
+    insert into public.app_settings (key, value) values ('lots_migrated', '1');
+  end if;
+end $$;
+
+-- 2) 한도 안에서 더 받을 수 있는 포인트 (관리자는 무제한)
+create or replace function public._cap_room(p_user uuid)
+returns int language sql stable security definer set search_path = public as $$
+  select case when is_admin then 1000000000
+              else greatest(public.setting_int('point_cap', 1500) - points, 0) end
+    from public.profiles where id = p_user;
+$$;
+
+-- 3) 만료된 포인트 소멸 (관리자 제외). 여러 번 불러도 안전
+create or replace function public._expire_points(p_user uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare v_sum int;
+begin
+  if exists (select 1 from public.profiles where id = p_user and is_admin) then return 0; end if;
+  perform 1 from public.profiles where id = p_user for update;
+  select coalesce(sum(remaining), 0) into v_sum from public.point_ledger
+   where user_id = p_user and remaining > 0 and expires_at <= now();
+  if v_sum <= 0 then return 0; end if;
+  update public.point_ledger set remaining = 0 where user_id = p_user and remaining > 0 and expires_at <= now();
+  update public.profiles set points = greatest(points - v_sum, 0) where id = p_user;
+  insert into public.point_ledger (user_id, delta, reason) values (p_user, -v_sum, 'point_expired');
+  return v_sum;
+end $$;
+
+-- 4) 포인트 가감 (소멸·한도·임박 우선 차감 반영). 관리자의 차감 면제는 그대로
+drop function if exists public._add_points(uuid, int, text, uuid);
+drop function if exists public._add_points(uuid, int, text, uuid, jsonb);
+create or replace function public._add_points(
+  p_user uuid, p_delta int, p_reason text, p_ref uuid default null, p_meta jsonb default null, p_ignore_cap boolean default false
+) returns boolean language plpgsql security definer set search_path = public as $$
+declare
+  v_me public.profiles;
+  v_give int; v_need int; v_take int; v_lot record;
+begin
+  select * into v_me from public.profiles where id = p_user for update;
+  if not found then return false; end if;
+  if p_delta = 0 then return true; end if;
+
+  if v_me.is_admin then                       -- 관리자: 한도·소멸·차감 없음
+    if p_delta < 0 then return true; end if;
+    update public.profiles set points = points + p_delta where id = p_user;
+    insert into public.point_ledger (user_id, delta, reason, ref_id, meta) values (p_user, p_delta, p_reason, p_ref, p_meta);
+    return true;
+  end if;
+
+  perform public._expire_points(p_user);      -- 먼저 만료된 포인트 정리
+  select points into v_me.points from public.profiles where id = p_user;
+
+  if p_delta > 0 then
+    v_give := case when p_ignore_cap then p_delta
+                   else least(p_delta, greatest(public.setting_int('point_cap', 1500) - v_me.points, 0)) end;
+    if v_give <= 0 then return true; end if;  -- 한도 도달: 더 받지 못해요 (화면에서 안내)
+    update public.profiles set points = points + v_give where id = p_user;
+    insert into public.point_ledger (user_id, delta, reason, ref_id, meta, remaining, expires_at)
+    values (p_user, v_give, p_reason, p_ref, p_meta, v_give,
+            case when coalesce(p_meta ->> 'paid', '') = 'true' then null   -- 유료 충전 포인트는 소멸 없음(확장용)
+                 else now() + make_interval(days => public.setting_int('point_expire_days', 14)) end);
+    return true;
+  end if;
+
+  -- 차감: 곧 사라질 포인트부터 먼저 사용
+  if v_me.points + p_delta < 0 then return false; end if;
+  v_need := -p_delta;
+  for v_lot in select id, remaining from public.point_ledger
+                where user_id = p_user and remaining > 0
+                order by expires_at asc nulls last, id for update loop
+    exit when v_need <= 0;
+    v_take := least(v_lot.remaining, v_need);
+    update public.point_ledger set remaining = remaining - v_take where id = v_lot.id;
+    v_need := v_need - v_take;
+  end loop;
+  update public.profiles set points = points + p_delta where id = p_user;
+  insert into public.point_ledger (user_id, delta, reason, ref_id, meta) values (p_user, p_delta, p_reason, p_ref, p_meta);
+  return true;
+end $$;
+revoke all on function public._add_points(uuid, int, text, uuid, jsonb, boolean) from public, anon, authenticated;
+revoke all on function public._cap_room(uuid) from public, anon, authenticated;
+revoke all on function public._expire_points(uuid) from public, anon, authenticated;
+
+-- 관리자 지급/회수는 한도에 걸리지 않게
+create or replace function public.admin_grant_points(p_user uuid, p_delta int, p_memo text default null)
+returns int language plpgsql security definer set search_path = public as $$
+declare v_new int;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  if p_delta is null or p_delta = 0 or abs(p_delta) > 1000000 then raise exception 'invalid_amount'; end if;
+  if not exists (select 1 from public.profiles where id = p_user) then raise exception 'user_not_found'; end if;
+  if not public._add_points(p_user, p_delta, 'admin_grant', null, null, true) then raise exception 'not_enough_points'; end if;
+  select points into v_new from public.profiles where id = p_user;
+  return v_new;
+end $$;
+
+-- 내 정보를 불러올 때마다 만료 포인트를 정리해서 화면 숫자가 항상 맞게
+create or replace function public.get_my_profile()
+returns setof public.profiles language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  perform public._ensure_profile(auth.uid());
+  perform public._expire_points(auth.uid());
+  return query select * from public.profiles where id = auth.uid();
+end $$;
+
+-- 화면용 포인트 상태: 한도·곧 사라질 포인트
+create or replace function public.get_point_status()
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_me public.profiles;
+  v_warn int := public.setting_int('point_expire_warn_days', 3);
+  v_soon int; v_next timestamptz;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  perform public._expire_points(v_uid);
+  select * into v_me from public.profiles where id = v_uid;
+  if not found then raise exception 'no_profile'; end if;
+  select coalesce(sum(remaining), 0), min(expires_at) into v_soon, v_next from public.point_ledger
+   where user_id = v_uid and remaining > 0 and expires_at <= now() + make_interval(days => v_warn);
+  return json_build_object(
+    'points', v_me.points, 'cap', public.setting_int('point_cap', 1500),
+    'at_cap', (not v_me.is_admin) and v_me.points >= public.setting_int('point_cap', 1500),
+    'expire_days', public.setting_int('point_expire_days', 14),
+    'expiring', case when v_me.is_admin then 0 else v_soon end,
+    'expiring_at', case when v_me.is_admin or v_soon = 0 then null else v_next end);
+end $$;
+revoke all on function public.get_point_status() from public, anon, authenticated;
+grant execute on function public.get_point_status() to authenticated;
+
+-- 5) 출석체크: 기본 보너스 + (연속 보너스) + 랜덤 보너스. 한도에 걸리면 받은 만큼만 지급하고 알려 줘요
+create or replace function public.claim_login_bonus()
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_me public.profiles;
+  v_today date := public.kst_today();
+  v_base int := public.setting_int('login_bonus', 50);
+  v_days int := greatest(public.setting_int('streak_days', 7), 1);
+  v_sbonus int := public.setting_int('streak_bonus', 60);
+  v_small int := public.setting_int('lucky_small_bonus', 30);
+  v_small_odds int := greatest(public.setting_int('lucky_small_odds', 60), 1);
+  v_big int := public.setting_int('lucky_big_bonus', 100);
+  v_big_odds int := greatest(public.setting_int('lucky_big_odds', 500), 1);
+  v_streak int;
+  v_b int; v_sb int := 0; v_lucky int := 0;
+  u double precision;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  select * into v_me from public.profiles where id = v_uid and onboarded for update;
+  if not found then return json_build_object('claimed', false, 'total', 0, 'streak', 0); end if;
+  if v_me.last_login_bonus is not null and v_me.last_login_bonus >= v_today then
+    return json_build_object('claimed', false, 'total', 0, 'streak', v_me.login_streak);
+  end if;
+
+  perform public._expire_points(v_uid);
+  v_streak := case when v_me.last_login_bonus = v_today - 1 then v_me.login_streak + 1 else 1 end;
+  update public.profiles set last_login_bonus = v_today, login_streak = v_streak where id = v_uid;
+
+  v_b := least(v_base, public._cap_room(v_uid));
+  if v_b > 0 then perform public._add_points(v_uid, v_b, 'login_bonus'); end if;
+  if v_streak % v_days = 0 then
+    v_sb := least(v_sbonus, public._cap_room(v_uid));
+    if v_sb > 0 then perform public._add_points(v_uid, v_sb, 'login_streak'); end if;
+  end if;
+
+  -- 랜덤 추첨 (하루 1번, 기본 보너스에 더해서): 큰 상 1/500 → +100P, 작은 상 1/60 → +30P
+  u := random();
+  if u < 1.0 / v_big_odds then v_lucky := v_big;
+  elsif u < 1.0 / v_big_odds + 1.0 / v_small_odds then v_lucky := v_small;
+  end if;
+  v_lucky := least(v_lucky, public._cap_room(v_uid));
+  if v_lucky > 0 then perform public._add_points(v_uid, v_lucky, 'login_lucky'); end if;
+
+  return json_build_object('claimed', true, 'base', v_b, 'streak', v_streak,
+    'streak_bonus', v_sb, 'lucky', v_lucky, 'total', v_b + v_sb + v_lucky,
+    'capped', public._cap_room(v_uid) = 0 and not v_me.is_admin);
+end $$;
+revoke execute on function public.claim_login_bonus() from public, anon;
+grant execute on function public.claim_login_bonus() to authenticated;
+
+-- 글 열람 포인트: 한도에 도달했으면 받을 수 없어요 (버튼은 눌려도 "받지 않음" 처리 → 나중에 포인트를 쓰고 다시 받을 수 있어요)
+create or replace function public.claim_view_reward(p_post_id uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_author uuid;
+  v_reward int := public.setting_int('view_click_reward', 4);
+  v_cap int := public.setting_int('view_click_daily_cap', 20);
+  v_delay int := public.setting_int('view_click_delay_sec', 3);
+  v_seen timestamptz; v_done boolean; v_today int; v_room int;
+begin
+  if v_uid is null then raise exception 'login_required'; end if;
+  select author_id into v_author from public.posts where id = p_post_id and status = 'active';
+  if not found then raise exception 'post_not_found'; end if;
+  if v_author = v_uid then raise exception 'own_post'; end if;
+  perform 1 from public.profiles where id = v_uid for update;      -- 같은 회원의 동시 클릭을 한 줄로 세움
+  perform public._expire_points(v_uid);
+  select seen_at, rewarded into v_seen, v_done from public.post_views
+   where user_id = v_uid and post_id = p_post_id for update;
+  if not found then raise exception 'too_early'; end if;
+  if v_done then raise exception 'already_claimed'; end if;
+  if now() - v_seen < make_interval(secs => v_delay) then raise exception 'too_early'; end if;
+  v_room := public._cap_room(v_uid);
+  if v_room <= 0 then raise exception 'point_cap'; end if;
+  select coalesce(sum(delta), 0) into v_today from public.point_ledger
+   where user_id = v_uid and reason = 'view_click' and created_at >= (public.kst_today())::timestamp at time zone 'Asia/Seoul';
+  if v_today + v_reward > v_cap then raise exception 'daily_cap'; end if;
+  v_reward := least(v_reward, v_room);
+  update public.post_views set rewarded = true, viewed_on = public.kst_today() where user_id = v_uid and post_id = p_post_id;
+  perform public._add_points(v_uid, v_reward, 'view_click', p_post_id);
+  return v_reward;
+end $$;
+
+-- 6) 개인/소상공인/기업/소식 개념 삭제
+-- 6-1) 프로필 완성 = 닉네임 + 지역 + 관심분야 1개 이상 (회원 유형은 더 이상 안 물어봐요)
+create or replace function public._check_profile_complete(p_uid uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v public.profiles;
+begin
+  select * into v from public.profiles where id = p_uid for update;
+  if not found or not v.onboarded or v.profile_bonus_at is not null then return; end if;
+  if coalesce(btrim(v.nickname), '') = '' or v.region_code is null
+     or cardinality(coalesce(v.interests, '{}')) < 1 then return; end if;
+  update public.profiles set profile_bonus_at = now() where id = p_uid;
+  perform public._add_points(p_uid, public.setting_int('profile_bonus', 100), 'profile_bonus');
+  perform public._pay_referrer(p_uid);
+end $$;
+revoke all on function public._check_profile_complete(uuid) from public, anon, authenticated;
+
+-- 6-2) 가입: 회원 유형 없이 (예전 앱이 값을 보내도 무시)
+create or replace function public.complete_onboarding(
+  p_name text, p_nickname text, p_member_type text, p_region_code text,
+  p_interests text[], p_avatar jsonb, p_referral_code text default null
+) returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_me public.profiles;
+  v_ref public.profiles;
+  v_new_bonus int := public.setting_int('referral_new_bonus', 500);
+  v_max int := public.setting_int('referral_max', 30);
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  perform public._ensure_profile(v_uid);
+  select * into v_me from public.profiles where id = v_uid for update;
+  if not found then raise exception 'no_profile'; end if;
+  if v_me.onboarded then raise exception 'already_onboarded'; end if;
+
+  p_name := btrim(coalesce(p_name, ''));
+  p_nickname := btrim(coalesce(p_nickname, ''));
+  if char_length(p_name) not between 1 and 30 then raise exception 'invalid_name'; end if;
+  if p_nickname !~ '^[0-9A-Za-z가-힣_]{2,12}$' then raise exception 'invalid_nickname'; end if;
+  if exists (select 1 from public.profiles where lower(nickname) = lower(p_nickname) and id <> v_uid) then
+    raise exception 'nickname_taken';
+  end if;
+  if not exists (select 1 from public.regions where code = p_region_code and level >= 2) then
+    raise exception 'invalid_region';
+  end if;
+  p_interests := coalesce(p_interests, '{}');
+  if cardinality(p_interests) > 8
+     or exists (select 1 from unnest(p_interests) i where i not in (select id from public.categories)) then
+    raise exception 'invalid_interests';
+  end if;
+  perform public._check_avatar(v_uid, p_avatar);
+
+  update public.profiles
+     set name = p_name, nickname = p_nickname,
+         region_code = p_region_code, interests = p_interests, avatar = p_avatar, onboarded = true
+   where id = v_uid;
+
+  perform public._add_points(v_uid, public.setting_int('signup_bonus', 200), 'signup_bonus');
+
+  if p_referral_code is not null and btrim(p_referral_code) <> '' then
+    select * into v_ref from public.profiles where referral_code = lower(btrim(p_referral_code));
+    if found and v_ref.id <> v_uid and v_ref.onboarded
+       and (select count(*) from public.referrals where referrer_id = v_ref.id) < v_max then
+      insert into public.referrals (referred_id, referrer_id) values (v_uid, v_ref.id);
+      update public.profiles set referred_by = v_ref.id where id = v_uid;
+      perform public._add_points(v_uid, v_new_bonus, 'referral_welcome', v_ref.id);
+    end if;
+  end if;
+
+  perform public._check_profile_complete(v_uid);
+end $$;
+
+-- 6-3) 광고 등록: 탭 없이 (예전 앱이 탭 값을 보내도 무시). 칸은 호환용으로 'personal' 고정
+create or replace function public.create_post(
+  p_tab text, p_content text, p_category text, p_region_code text, p_image_paths text[],
+  p_place_name text, p_lat double precision, p_lng double precision, p_reward_level int
+) returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_me public.profiles;
+  v_cost int := public.setting_int('post_cost', 300);
+  v_id uuid;
+  v_img text;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  select * into v_me from public.profiles where id = v_uid for update;
+  if not found or not v_me.onboarded then raise exception 'not_onboarded'; end if;
+
+  p_content := btrim(coalesce(p_content, ''));
+  if char_length(p_content) not between 1 and 2000 then raise exception 'invalid_content'; end if;
+  if p_category is not null and not exists (select 1 from public.categories where id = p_category) then
+    raise exception 'invalid_category';
+  end if;
+  p_region_code := coalesce(p_region_code, v_me.region_code);
+  if not exists (select 1 from public.regions where code = p_region_code) then raise exception 'invalid_region'; end if;
+  p_image_paths := coalesce(p_image_paths, '{}');
+  if cardinality(p_image_paths) > 5 then raise exception 'too_many_images'; end if;
+  foreach v_img in array p_image_paths loop
+    if v_img !~ ('^' || v_uid::text || '/[0-9a-fA-F-]{36}\.(webp|jpg)$') then raise exception 'invalid_image_path'; end if;
+  end loop;
+  if (p_lat is null) <> (p_lng is null) then raise exception 'invalid_location'; end if;
+
+  if not v_me.is_admin then
+    if (select count(*) from public.posts where author_id = v_uid and created_at > now() - interval '24 hours') >= 10 then
+      raise exception 'daily_post_limit';
+    end if;
+    if not public._add_points(v_uid, -v_cost, 'post_cost') then raise exception 'not_enough_points'; end if;
+  end if;
+
+  insert into public.posts (author_id, tab, content, category, region_code, image_paths, place_name, lat, lng, reward_level)
+  values (v_uid, 'personal', p_content, p_category, p_region_code, p_image_paths,
+          nullif(left(btrim(coalesce(p_place_name, '')), 80), ''), p_lat, p_lng, 0)
+  returning id into v_id;
+  perform public._pay_referrer(v_uid);
+  return v_id;
+end $$;
+
+-- 6-4) 홈 섹션: "새로 올라온 광고" 가로줄 삭제 (아래 전체 광고가 그 역할) → 서버 응답도 가벼워져요
+create or replace function public.get_home_sections()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_days int := public.setting_int('post_expire_days', 10);
+  v_rc text; v_gu text; v_gname text; v_cnt int := 0;
+  v_near jsonb := null;
+  v_res jsonb;
+begin
+  if v_uid is not null then
+    select region_code into v_rc from public.profiles where id = v_uid;
+  end if;
+  if v_rc is not null and v_rc <> '' then
+    v_gu := coalesce(substring(v_rc from '^[^-]+-[^-]+'), v_rc);
+    select name into v_gname from public.regions where code = v_gu;
+    select count(*) into v_cnt from public.posts p
+     where p.status = 'active' and p.region_code like v_gu || '%'
+       and coalesce(p.bumped_at, p.created_at) > now() - make_interval(days => v_days);
+    v_near := jsonb_build_object('code', v_gu, 'name', coalesce(v_gname, ''), 'count', v_cnt);
+  end if;
+
+  with vis as (
+    select p.id, p.category, left(p.content, 120) as content, p.image_paths[1:1] as image_paths,
+           p.region_code, r.name as region_name, p.view_count, p.like_count, p.comment_count,
+           coalesce(p.bumped_at, p.created_at) as sort_at,
+           (p.view_count + p.like_count * 5 + p.comment_count * 3) as score
+      from public.posts p
+      left join public.regions r on r.code = p.region_code
+     where p.status = 'active'
+       and coalesce(p.bumped_at, p.created_at) > now() - make_interval(days => v_days)
+       and (v_uid is null or not exists (select 1 from public.blocks b where b.blocker_id = v_uid and b.blocked_id = p.author_id))
+  )
+  select jsonb_build_object(
+    'hot', coalesce((select jsonb_agg(to_jsonb(x) order by x.score desc, x.sort_at desc)
+                       from (select * from vis order by score desc, sort_at desc limit 5) x), '[]'::jsonb),
+    'discover', (select to_jsonb(x) from (select * from vis where cardinality(image_paths) > 0
+                  order by md5(id::text || public.kst_today()::text) limit 1) x),
+    'top_views', coalesce((select jsonb_agg(to_jsonb(x) order by x.view_count desc, x.sort_at desc)
+                             from (select * from vis order by view_count desc, sort_at desc limit 5) x), '[]'::jsonb),
+    'top_event', coalesce((select jsonb_agg(to_jsonb(x) order by x.score desc, x.sort_at desc)
+                             from (select * from vis where category = 'event' order by score desc, sort_at desc limit 5) x), '[]'::jsonb),
+    'searches', coalesce((select jsonb_agg(x.term order by x.c desc, x.term)
+                            from (select term, sum(cnt) as c from public.search_terms
+                                   where day >= public.kst_today() - 6 group by term order by c desc, term limit 8) x), '[]'::jsonb),
+    'nearby', v_near
+  ) into v_res from (select 1) one;
+  return v_res;
+end $$;
+revoke all on function public.get_home_sections() from public, anon, authenticated;
+grant execute on function public.get_home_sections() to anon, authenticated;
+
+-- 7) 앱 안 알림 (하트) --------------------------------------------------------------------
+-- 규칙: ① 같은 글에 하트가 여러 개 와도 "읽기 전"까지는 알림 1줄로 묶고 개수만 올려요
+--       ② 같은 사람이 하트를 껐다 켜도 한 번만 세요  ③ 내 글에 내가 누른 하트·내가 차단한 사람의 하트는 알림 없음
+--       ④ 알림 표는 잠겨 있어서(RLS) 본인도 직접 못 건드리고, 아래 함수로만 읽고 "읽음" 처리해요 → 남의 알림은 볼 수도 지울 수도 없어요
+create table if not exists public.notifications (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references public.profiles(id) on delete cascade,
+  kind       text not null check (kind in ('like')),
+  post_id    uuid not null references public.posts(id) on delete cascade,
+  count      int not null default 1 check (count >= 1),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  read_at    timestamptz
+);
+create unique index if not exists notifications_open_uidx on public.notifications (user_id, kind, post_id) where read_at is null;
+create index if not exists notifications_user_idx on public.notifications (user_id, updated_at desc);
+alter table public.notifications enable row level security;
+revoke all on public.notifications from anon, authenticated;     -- 정책(policy)도 권한도 없음 = 직접 접근 전부 차단
+
+create table if not exists public.like_notified (
+  post_id uuid not null references public.posts(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  primary key (post_id, user_id)
+);
+alter table public.like_notified enable row level security;
+revoke all on public.like_notified from anon, authenticated;
+
+create or replace function public.toggle_like(p_post_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_author uuid;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  delete from public.likes where post_id = p_post_id and user_id = v_uid;
+  if found then return false; end if;
+  select author_id into v_author from public.posts where id = p_post_id and status = 'active';
+  if not found then return true; end if;
+  insert into public.likes (post_id, user_id) values (p_post_id, v_uid) on conflict do nothing;
+  if v_author <> v_uid and not exists (select 1 from public.blocks where blocker_id = v_author and blocked_id = v_uid) then
+    insert into public.like_notified (post_id, user_id) values (p_post_id, v_uid) on conflict do nothing;
+    if found then   -- 이 사람이 이 글에 처음 누른 하트일 때만 알림에 반영
+      insert into public.notifications (user_id, kind, post_id) values (v_author, 'like', p_post_id)
+      on conflict (user_id, kind, post_id) where read_at is null
+      do update set count = public.notifications.count + 1, updated_at = now();
+    end if;
+  end if;
+  return true;
+end $$;
+
+create or replace function public.get_notifications(p_limit int default 30)
+returns json language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  if random() < 0.05 then   -- 읽은 지 30일 지난 알림은 가끔 정리 (저장공간 절약)
+    delete from public.notifications where user_id = v_uid and read_at is not null and read_at < now() - interval '30 days';
+  end if;
+  return json_build_object(
+    'unread', (select coalesce(sum(1), 0) from public.notifications where user_id = v_uid and read_at is null),
+    'items', coalesce((select json_agg(x) from (
+        select n.id, n.kind, n.post_id, n.count, n.updated_at, (n.read_at is not null) as read, left(p.content, 80) as content
+          from public.notifications n join public.posts p on p.id = n.post_id
+         where n.user_id = v_uid
+         order by n.updated_at desc limit least(greatest(coalesce(p_limit, 30), 1), 50)) x), '[]'::json));
+end $$;
+
+create or replace function public.mark_notifications_read()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  update public.notifications set read_at = now() where user_id = auth.uid() and read_at is null;
+end $$;
+
+revoke all on function public.get_notifications(int) from public, anon, authenticated;
+revoke all on function public.mark_notifications_read() from public, anon, authenticated;
+grant execute on function public.get_notifications(int) to authenticated;
+grant execute on function public.mark_notifications_read() to authenticated;
+
+
+-- ===== 019 =====
+-- ============================================================
+-- 019: 회원 탈퇴 보강 — 서버 함수(Edge Function)가 없거나 실패해도 DB 에서 직접 탈퇴 처리
+--  · 호출한 본인의 로그인 계정(auth.users)만 지워요 → 내 정보·글·댓글·좋아요·포인트·추천·알림이 연쇄 삭제
+--  · 남의 계정은 지울 수 없어요 (함수에 대상 인자가 없고, 항상 "지금 로그인한 나"만 지움)
+--  · 사진 파일은 앱이 먼저 지워요 (내 폴더 삭제 권한은 이미 있어요)
+-- 여러 번 실행해도 안전해요. (018 다음에 실행)
+-- ============================================================
+create or replace function public.delete_my_account()
+returns void language plpgsql security definer set search_path = public, auth as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  delete from auth.users where id = v_uid;
+end $$;
+revoke all on function public.delete_my_account() from public, anon, authenticated;
+grant execute on function public.delete_my_account() to authenticated;
+
+
+-- ===== 020 =====
+-- ============================================================
+-- 020: 가입 정책 변경 + 프로필 추가 정보(성별·연령대·업종)
+--  1) 가입할 때 관심분야 최소 1개 필수
+--  2) 가입 즉시 "프로필 완성 +100P" 지급은 없어짐
+--  3) 프로필 수정에서 성별·연령대·업종을 모두 입력하면 +100P (평생 1번)
+--     → 추천인 보상(+1000P)은 "피추천인이 이 프로필 추가 정보를 입력하거나 첫 광고를 올릴 때" 지급
+--  4) 성별·연령대·업종은 비공개: 본인만 볼 수 있고 다른 회원·비회원은 못 봐요 (profiles 는 공개 칸만 열려 있음)
+-- 여러 번 실행해도 안전해요. (019 다음에 실행)
+-- ============================================================
+alter table public.profiles add column if not exists gender          text;
+alter table public.profiles add column if not exists age_group       text;
+alter table public.profiles add column if not exists industry        text;
+alter table public.profiles add column if not exists extra_bonus_at  timestamptz;   -- 추가 정보 보너스 지급 시각(1번만)
+
+alter table public.profiles drop constraint if exists profiles_gender_chk;
+alter table public.profiles add  constraint profiles_gender_chk check (gender is null or gender in ('male', 'female', 'none'));
+alter table public.profiles drop constraint if exists profiles_age_group_chk;
+alter table public.profiles add  constraint profiles_age_group_chk check (age_group is null or age_group in ('10s', '20s', '30s', '40s', '50s', '60s'));
+alter table public.profiles drop constraint if exists profiles_industry_chk;
+alter table public.profiles add  constraint profiles_industry_chk check (industry is null or industry in
+  ('food', 'cafe', 'beauty', 'fashion', 'edu', 'health', 'retail', 'service', 'etc', 'none'));
+
+-- 보너스 조건: 성별 + 연령대 + 업종을 모두 입력 (평생 1번). 추천인 보상도 이때 함께 확인
+create or replace function public._check_profile_complete(p_uid uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v public.profiles;
+begin
+  select * into v from public.profiles where id = p_uid for update;
+  if not found or not v.onboarded or v.extra_bonus_at is not null then return; end if;
+  if v.gender is null or v.age_group is null or v.industry is null then return; end if;
+  update public.profiles set extra_bonus_at = now() where id = p_uid;
+  perform public._add_points(p_uid, public.setting_int('profile_bonus', 100), 'profile_bonus');
+  perform public._pay_referrer(p_uid);
+end $$;
+revoke all on function public._check_profile_complete(uuid) from public, anon, authenticated;
+
+-- 가입: 관심분야 1개 이상 필수. 가입해도 프로필 보너스는 바로 주지 않아요
+create or replace function public.complete_onboarding(
+  p_name text, p_nickname text, p_member_type text, p_region_code text,
+  p_interests text[], p_avatar jsonb, p_referral_code text default null
+) returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_me public.profiles;
+  v_ref public.profiles;
+  v_new_bonus int := public.setting_int('referral_new_bonus', 500);
+  v_max int := public.setting_int('referral_max', 30);
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  perform public._ensure_profile(v_uid);
+  select * into v_me from public.profiles where id = v_uid for update;
+  if not found then raise exception 'no_profile'; end if;
+  if v_me.onboarded then raise exception 'already_onboarded'; end if;
+
+  p_name := btrim(coalesce(p_name, ''));
+  p_nickname := btrim(coalesce(p_nickname, ''));
+  if char_length(p_name) not between 1 and 30 then raise exception 'invalid_name'; end if;
+  if p_nickname !~ '^[0-9A-Za-z가-힣_]{2,12}$' then raise exception 'invalid_nickname'; end if;
+  if exists (select 1 from public.profiles where lower(nickname) = lower(p_nickname) and id <> v_uid) then
+    raise exception 'nickname_taken';
+  end if;
+  if not exists (select 1 from public.regions where code = p_region_code and level >= 2) then
+    raise exception 'invalid_region';
+  end if;
+  p_interests := coalesce(p_interests, '{}');
+  if cardinality(p_interests) < 1 then raise exception 'interests_required'; end if;
+  if cardinality(p_interests) > 8
+     or exists (select 1 from unnest(p_interests) i where i not in (select id from public.categories)) then
+    raise exception 'invalid_interests';
+  end if;
+  perform public._check_avatar(v_uid, p_avatar);
+
+  update public.profiles
+     set name = p_name, nickname = p_nickname,
+         region_code = p_region_code, interests = p_interests, avatar = p_avatar, onboarded = true
+   where id = v_uid;
+
+  perform public._add_points(v_uid, public.setting_int('signup_bonus', 200), 'signup_bonus');
+
+  if p_referral_code is not null and btrim(p_referral_code) <> '' then
+    select * into v_ref from public.profiles where referral_code = lower(btrim(p_referral_code));
+    if found and v_ref.id <> v_uid and v_ref.onboarded
+       and (select count(*) from public.referrals where referrer_id = v_ref.id) < v_max then
+      insert into public.referrals (referred_id, referrer_id) values (v_uid, v_ref.id);
+      update public.profiles set referred_by = v_ref.id where id = v_uid;
+      perform public._add_points(v_uid, v_new_bonus, 'referral_welcome', v_ref.id);
+    end if;
+  end if;
+end $$;
+
+-- 프로필 수정: 바뀐 칸만 보냄. 회원 유형은 삭제, 성별·연령대·업종 추가
+drop function if exists public.update_profile(text, text, text, text[]);
+create or replace function public.update_profile(
+  p_nickname text default null, p_region_code text default null, p_interests text[] default null,
+  p_gender text default null, p_age_group text default null, p_industry text default null
+) returns void language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  if p_nickname is not null then
+    p_nickname := btrim(p_nickname);
+    if p_nickname !~ '^[0-9A-Za-z가-힣_]{2,12}$' then raise exception 'invalid_nickname'; end if;
+    if exists (select 1 from public.profiles where lower(nickname) = lower(p_nickname) and id <> v_uid) then
+      raise exception 'nickname_taken';
+    end if;
+  end if;
+  if p_region_code is not null
+     and not exists (select 1 from public.regions where code = p_region_code and level >= 2) then
+    raise exception 'invalid_region';
+  end if;
+  if p_interests is not null then
+    if cardinality(p_interests) < 1 then raise exception 'interests_required'; end if;
+    if cardinality(p_interests) > 8
+       or exists (select 1 from unnest(p_interests) i where i not in (select id from public.categories)) then
+      raise exception 'invalid_interests';
+    end if;
+  end if;
+  if p_gender is not null and p_gender not in ('male', 'female', 'none') then raise exception 'invalid_profile_extra'; end if;
+  if p_age_group is not null and p_age_group not in ('10s', '20s', '30s', '40s', '50s', '60s') then raise exception 'invalid_profile_extra'; end if;
+  if p_industry is not null and p_industry not in ('food', 'cafe', 'beauty', 'fashion', 'edu', 'health', 'retail', 'service', 'etc', 'none') then
+    raise exception 'invalid_profile_extra';
+  end if;
+  update public.profiles set
+    nickname    = coalesce(p_nickname, nickname),
+    region_code = coalesce(p_region_code, region_code),
+    interests   = coalesce(p_interests, interests),
+    gender      = coalesce(p_gender, gender),
+    age_group   = coalesce(p_age_group, age_group),
+    industry    = coalesce(p_industry, industry)
+  where id = v_uid and onboarded;
+  perform public._check_profile_complete(v_uid);   -- 성별·연령대·업종을 모두 채우면 +100P (1번)
+end $$;
+revoke all on function public.update_profile(text, text, text[], text, text, text) from public, anon, authenticated;
+grant execute on function public.update_profile(text, text, text[], text, text, text) to authenticated;
+
+
+-- ===== 021 =====
+-- ============================================================
+-- 021: 가입 화면에서 닉네임이 이미 쓰이고 있는지 "다음" 누르기 전에 확인
+--  · 돌려주는 값은 true/false 뿐이라 다른 사람의 정보는 하나도 새지 않아요
+--  · 로그인한 회원만 호출 가능, 내 닉네임은 "사용 가능"으로 처리
+-- 여러 번 실행해도 안전해요. (020 다음에 실행)
+-- ============================================================
+create or replace function public.is_nickname_available(p_nickname text)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  p_nickname := btrim(coalesce(p_nickname, ''));
+  if p_nickname !~ '^[0-9A-Za-z가-힣_]{2,12}$' then return false; end if;
+  return not exists (select 1 from public.profiles where lower(nickname) = lower(p_nickname) and id <> auth.uid());
+end $$;
+revoke all on function public.is_nickname_available(text) from public, anon, authenticated;
+grant execute on function public.is_nickname_available(text) to authenticated;
+
+-- ===== 022 =====
+-- 022: 출석체크 포인트 = 기본 50P, 아주 가끔 70P, 아주아주 가끔 100P (하루 합계. 더해지는 게 아니라 그 날의 총액)
+-- 여러 번 실행해도 안전해요. (021 다음에 실행)
+insert into public.app_settings (key, value) values
+  ('lucky_small_bonus', '70'), ('lucky_small_odds', '100'),
+  ('lucky_big_bonus', '100'),  ('lucky_big_odds', '500')
+on conflict (key) do update set value = excluded.value;
+
+create or replace function public.claim_login_bonus()
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_me public.profiles;
+  v_today date := public.kst_today();
+  v_base int := public.setting_int('login_bonus', 50);
+  v_days int := greatest(public.setting_int('streak_days', 7), 1);
+  v_sbonus int := public.setting_int('streak_bonus', 60);
+  v_mid int := greatest(public.setting_int('lucky_small_bonus', 70), v_base);
+  v_mid_odds int := greatest(public.setting_int('lucky_small_odds', 100), 1);
+  v_big int := greatest(public.setting_int('lucky_big_bonus', 100), v_base);
+  v_big_odds int := greatest(public.setting_int('lucky_big_odds', 500), 1);
+  v_streak int;
+  v_prize int; v_b int; v_sb int := 0; v_lucky int;
+  u double precision;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  select * into v_me from public.profiles where id = v_uid and onboarded for update;
+  if not found then return json_build_object('claimed', false, 'total', 0, 'streak', 0); end if;
+  if v_me.last_login_bonus is not null and v_me.last_login_bonus >= v_today then
+    return json_build_object('claimed', false, 'total', 0, 'streak', v_me.login_streak);
+  end if;
+
+  perform public._expire_points(v_uid);
+  v_streak := case when v_me.last_login_bonus = v_today - 1 then v_me.login_streak + 1 else 1 end;
+  update public.profiles set last_login_bonus = v_today, login_streak = v_streak where id = v_uid;
+
+  -- 오늘의 출석 포인트 추첨 (서버에서만): 1/500 → 100P, 1/100 → 70P, 나머지 → 기본 50P
+  u := random();
+  v_prize := case when u < 1.0 / v_big_odds then v_big
+                  when u < 1.0 / v_big_odds + 1.0 / v_mid_odds then v_mid
+                  else v_base end;
+
+  v_b := least(v_prize, public._cap_room(v_uid));
+  v_lucky := greatest(v_b - v_base, 0);                    -- 기본보다 더 받은 만큼 (팝업 표시용)
+  if v_b > 0 then
+    perform public._add_points(v_uid, least(v_b, v_base), 'login_bonus');
+    if v_lucky > 0 then perform public._add_points(v_uid, v_lucky, 'login_lucky'); end if;
+  end if;
+  v_b := least(v_b, v_base);
+
+  if v_streak % v_days = 0 then
+    v_sb := least(v_sbonus, public._cap_room(v_uid));
+    if v_sb > 0 then perform public._add_points(v_uid, v_sb, 'login_streak'); end if;
+  end if;
+
+  return json_build_object('claimed', true, 'base', v_b, 'streak', v_streak,
+    'streak_bonus', v_sb, 'lucky', v_lucky, 'total', v_b + v_sb + v_lucky,
+    'capped', public._cap_room(v_uid) = 0 and not v_me.is_admin);
+end $$;
+revoke execute on function public.claim_login_bonus() from public, anon;
+grant execute on function public.claim_login_bonus() to authenticated;
+
+-- ===== 023 =====
+-- 023: 글에 연락처(선택) 칸 추가 — 전화번호 / 카카오톡 ID 등 (최대 30자)
+--  · 연락처는 로그인한 회원에게만 보여요 (비회원은 "로그인하면 볼 수 있어요")
+--  · 내 글의 연락처만 내가 수정 가능 (기존 RLS 그대로)
+--  · 기존 글은 연락처가 비어 있어요(null) → 그대로 잘 보여요
+-- 여러 번 실행해도 안전해요. (022 다음에 실행)
+alter table public.posts add column if not exists contact text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'posts_contact_len') then
+    alter table public.posts add constraint posts_contact_len check (contact is null or char_length(contact) <= 30);
+  end if;
+end $$;
+grant update (contact) on public.posts to authenticated;
+
+-- 글 1개 보기: 연락처 포함 (반환 모양이 바뀌어서 먼저 지우고 다시 만들어요)
+drop function if exists public.get_post(uuid);
+create or replace function public.get_post(p_id uuid)
+returns table (
+  id uuid, author_id uuid, nickname text, avatar jsonb, tab text, category text,
+  region_code text, region_name text, content text, image_paths text[], place_name text,
+  lat double precision, lng double precision, reward_level smallint,
+  view_count int, like_count int, comment_count int, created_at timestamptz,
+  liked boolean, is_mine boolean, bumped_at timestamptz, contact text, has_contact boolean
+) language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare
+  v_uid uuid := auth.uid();
+begin
+  return query
+  select p.id, p.author_id, u.nickname, u.avatar, p.tab, p.category, p.region_code, r.name,
+         p.content, p.image_paths, p.place_name, p.lat, p.lng, p.reward_level,
+         p.view_count, p.like_count, p.comment_count, p.created_at,
+         coalesce(exists (select 1 from public.likes l where l.post_id = p.id and l.user_id = v_uid), false),
+         coalesce(p.author_id = v_uid, false), coalesce(p.bumped_at, p.created_at),
+         case when v_uid is not null then p.contact end,   -- 연락처는 로그인한 회원에게만 보여요 (비회원·크롤러 수집 방지)
+         (p.contact is not null)
+    from public.posts p
+    join public.profiles u on u.id = p.author_id
+    left join public.regions r on r.code = p.region_code
+   where p.id = p_id
+     and (p.status = 'active' or (v_uid is not null and (p.author_id = v_uid or public.is_admin())));
+end $$;
+revoke all on function public.get_post(uuid) from public;
+grant execute on function public.get_post(uuid) to anon, authenticated;
+
+-- 광고 등록: 연락처 인자 추가 (옛 함수는 지우고 새로 만들어요 — 두 개가 남으면 호출이 헷갈려요)
+drop function if exists public.create_post(text, text, text, text, text[], text, double precision, double precision, int);
+create or replace function public.create_post(
+  p_tab text, p_content text, p_category text, p_region_code text, p_image_paths text[],
+  p_place_name text, p_lat double precision, p_lng double precision, p_reward_level int,
+  p_contact text default null
+) returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_me public.profiles;
+  v_cost int := public.setting_int('post_cost', 300);
+  v_id uuid;
+  v_img text;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  select * into v_me from public.profiles where id = v_uid for update;
+  if not found or not v_me.onboarded then raise exception 'not_onboarded'; end if;
+
+  p_content := btrim(coalesce(p_content, ''));
+  if char_length(p_content) not between 1 and 2000 then raise exception 'invalid_content'; end if;
+  if p_category is not null and not exists (select 1 from public.categories where id = p_category) then
+    raise exception 'invalid_category';
+  end if;
+  p_region_code := coalesce(p_region_code, v_me.region_code);
+  if not exists (select 1 from public.regions where code = p_region_code) then raise exception 'invalid_region'; end if;
+  p_image_paths := coalesce(p_image_paths, '{}');
+  if cardinality(p_image_paths) > 5 then raise exception 'too_many_images'; end if;
+  foreach v_img in array p_image_paths loop
+    if v_img !~ ('^' || v_uid::text || '/[0-9a-fA-F-]{36}\.(webp|jpg)$') then raise exception 'invalid_image_path'; end if;
+  end loop;
+  if (p_lat is null) <> (p_lng is null) then raise exception 'invalid_location'; end if;
+
+  if not v_me.is_admin then
+    if (select count(*) from public.posts where author_id = v_uid and created_at > now() - interval '24 hours') >= 10 then
+      raise exception 'daily_post_limit';
+    end if;
+    if not public._add_points(v_uid, -v_cost, 'post_cost') then raise exception 'not_enough_points'; end if;
+  end if;
+
+  insert into public.posts (author_id, tab, content, category, region_code, image_paths, place_name, lat, lng, reward_level, contact)
+  values (v_uid, 'personal', p_content, p_category, p_region_code, p_image_paths,
+          nullif(left(btrim(coalesce(p_place_name, '')), 80), ''), p_lat, p_lng, 0,
+          nullif(left(btrim(coalesce(p_contact, '')), 30), ''))
+  returning id into v_id;
+  perform public._pay_referrer(v_uid);
+  return v_id;
+end $$;
+revoke all on function public.create_post(text, text, text, text, text[], text, double precision, double precision, int, text) from public, anon;
+grant execute on function public.create_post(text, text, text, text, text[], text, double precision, double precision, int, text) to authenticated;
+
+-- ===== 024 =====
+-- 024: 아바타 시스템 교체 (아바타 팩 적용)
+--  · 옛 아바타(얼굴·피부·헤어 숫자 방식, 150P 변경권)를 완전히 없애고 새 아바타(아이템 구매 방식)로 바꿔요
+--  · 아바타 팩의 avatar.sql 을 이 앱에 맞게 옮긴 것이에요
+--      - 포인트: 팩의 wallets 표 대신 이 앱의 기존 포인트(profiles.points + 내역표)를 써요 → 포인트가 두 군데로 갈라지지 않아요
+--      - 관리자: 팩의 admins 표 대신 이 앱의 기존 관리자 확인(is_admin)을 써요
+--  · 모든 회원의 아바타는 새 아바타 기본 모양으로 처음부터 시작해요 (옛 아이템 구매 기록은 없어져요)
+-- 여러 번 실행해도 안전해요. (023 다음에 실행)
+
+-- 1) 옛 아바타 시스템 제거 (옛 모양일 때 딱 한 번만 실행돼요)
+do $$ begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'avatar_items' and column_name = 'key') then
+    drop table if exists public.user_items cascade;
+    drop table if exists public.avatar_items cascade;
+    update public.profiles set avatar = '{}'::jsonb;
+  end if;
+end $$;
+drop function if exists public.change_avatar(jsonb);
+drop function if exists public._check_avatar(uuid, jsonb);
+
+-- 2) 새 표
+create table if not exists public.avatar_items (
+  id    text primary key,
+  price int not null check (price >= 0)
+);
+create table if not exists public.user_items (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  item_id text not null references public.avatar_items(id) on delete cascade,
+  primary key (user_id, item_id)
+);
+create table if not exists public.user_avatars (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  state   jsonb not null
+);
+
+-- 3) 보안 규칙(RLS): 상품표는 누구나 읽기 / 내 보유 아이템·내 아바타는 나만 읽기 / 쓰기는 내 것만(구매는 함수로만)
+alter table public.avatar_items enable row level security;
+alter table public.user_items   enable row level security;
+alter table public.user_avatars enable row level security;
+grant select on public.avatar_items to anon, authenticated;
+grant select on public.user_items to authenticated;
+grant select, insert, update on public.user_avatars to authenticated;
+drop policy if exists avatar_items_read on public.avatar_items;
+create policy avatar_items_read on public.avatar_items for select using (true);
+drop policy if exists user_items_read on public.user_items;
+create policy user_items_read on public.user_items for select to authenticated using (auth.uid() = user_id);
+drop policy if exists user_avatars_read on public.user_avatars;
+create policy user_avatars_read on public.user_avatars for select to authenticated using (auth.uid() = user_id);
+drop policy if exists user_avatars_insert on public.user_avatars;
+create policy user_avatars_insert on public.user_avatars for insert to authenticated with check (auth.uid() = user_id);
+drop policy if exists user_avatars_update on public.user_avatars;
+create policy user_avatars_update on public.user_avatars for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- 4) 상품 목록 + 기본 가격 (팩 원본 그대로)
+insert into public.avatar_items(id, price) values
+('hair_short',0),
+('hair_bob',0),
+('hair_long',100),
+('hair_twin',150),
+('hair_bun',150),
+('hair_pony',120),
+('hair_curly',200),
+('hair_spiky',100),
+('top_tee',0),
+('top_stripe',0),
+('top_heart',80),
+('top_star',80),
+('top_hoodie',150),
+('top_shirt',120),
+('top_sailor',200),
+('top_cardigan',150),
+('top_puffer',250),
+('top_apron',180),
+('top_dress',300),
+('top_party',400),
+('bottom_shorts',0),
+('bottom_pants',0),
+('bottom_jeans',100),
+('bottom_skirt',100),
+('bottom_pleats',150),
+('bottom_tutu',250),
+('bottom_cargo',150),
+('bottom_longskirt',180),
+('shoes_sneaker',0),
+('shoes_mary',100),
+('shoes_boots',150),
+('shoes_bunny',200),
+('head_none',0),
+('face_none',0),
+('neck_none',0),
+('hand_none',0),
+('back_none',0),
+('head_ribbon',100),
+('head_cat',200),
+('head_rabbit',200),
+('head_crown',500),
+('head_beret',150),
+('head_flower',80),
+('face_round',100),
+('face_sun',150),
+('face_heartg',200),
+('neck_scarf',120),
+('neck_pearl',200),
+('neck_bell',100),
+('hand_balloon',150),
+('hand_ice',100),
+('hand_bear',300),
+('back_wings',400),
+('back_bag',150),
+('back_cape',350),
+('eyes_shine',0),
+('eyes_smile',0),
+('eyes_wink',0),
+('eyes_star',0),
+('mouth_smile',0),
+('mouth_open',0),
+('mouth_cat',0),
+('mouth_tongue',0),
+('hair_wavy',150),
+('hair_hime',200),
+('hair_sidebraid',150),
+('hair_braids',200),
+('hair_cloud',200),
+('hair_sidepony',120),
+('hair_wolf',250),
+('hair_pixie',100),
+('top_tank',80),
+('top_turtle',120),
+('top_frill',150),
+('top_vest',150),
+('top_beart',150),
+('top_cherry',150),
+('top_rain',200),
+('top_pajama',180),
+('top_sundress',300),
+('top_robe',400),
+('bottom_bloomers',100),
+('bottom_bell',150),
+('bottom_gingham',150),
+('bottom_denim',120),
+('bottom_jogger',120),
+('bottom_starleg',200),
+('shoes_ribbonflat',120),
+('shoes_red',200),
+('shoes_starshoe',250),
+('head_bearear',150),
+('head_halo',250),
+('head_witch',300),
+('head_santa',250),
+('head_tiara',350),
+('head_clips',80),
+('head_phones',200),
+('head_cap',150),
+('face_square',100),
+('face_mask',80),
+('face_whisker',60),
+('face_freckle',60),
+('face_starblush',100),
+('neck_nribbon',100),
+('neck_lei',200),
+('neck_starneck',150),
+('hand_umbrella',150),
+('hand_flowers',150),
+('hand_lolli',100),
+('hand_wand',250),
+('hand_gift',200),
+('back_butterfly',350),
+('back_foxtail',250),
+('back_starbag',200),
+('eyes_big',0),
+('eyes_dot',0),
+('eyes_heart',0),
+('eyes_sleepy',0),
+('eyes_cateye',0),
+('eyes_lash',0),
+('eyes_droop',0),
+('mouth_smirk',0),
+('mouth_teeth',0),
+('mouth_oh',0),
+('mouth_sad',0)
+on conflict (id) do nothing;   -- 다시 실행해도 관리자가 바꾼 가격을 덮어쓰지 않아요
+
+-- 5) 검사: 아바타 모양이 올바른지 + 사지 않은 유료 아이템은 못 입게 (회원가입 때도 같은 검사를 써요)
+create or replace function public._check_avatar(p_user uuid, p_avatar jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_avatar is null or jsonb_typeof(p_avatar) <> 'object' or length(p_avatar::text) > 800 then
+    raise exception 'invalid_avatar';
+  end if;
+  -- 숫자(색 번호)가 아닌 값은 반드시 상품표에 있는 아이템이어야 해요
+  if exists (select 1 from jsonb_each_text(p_avatar) s
+              where s.value !~ '^[0-9]{1,2}$' and not exists (select 1 from public.avatar_items i where i.id = s.value)) then
+    raise exception 'invalid_avatar';
+  end if;
+  if exists (select 1 from jsonb_each_text(p_avatar) s
+               join public.avatar_items i on i.id = s.value
+              where i.price > 0
+                and not exists (select 1 from public.user_items u where u.user_id = p_user and u.item_id = i.id)) then
+    raise exception 'premium_item_locked';
+  end if;
+end $$;
+revoke all on function public._check_avatar(uuid, jsonb) from public, anon, authenticated;
+
+create or replace function public.trg_check_avatar() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public._check_avatar(new.user_id, new.state);
+  return new;
+end $$;
+revoke all on function public.trg_check_avatar() from public, anon, authenticated;
+drop trigger if exists check_avatar on public.user_avatars;
+create trigger check_avatar before insert or update on public.user_avatars
+  for each row execute function public.trg_check_avatar();
+
+-- 저장한 아바타를 프로필(글·댓글에 보이는 얼굴)에도 자동으로 복사
+create or replace function public.trg_sync_profile_avatar() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.profiles set avatar = new.state where id = new.user_id;
+  return new;
+end $$;
+revoke all on function public.trg_sync_profile_avatar() from public, anon, authenticated;
+drop trigger if exists sync_profile_avatar on public.user_avatars;
+create trigger sync_profile_avatar after insert or update on public.user_avatars
+  for each row execute function public.trg_sync_profile_avatar();
+
+-- 6) 아이템 구매: 포인트 차감 + 보유 등록을 한 번에 (둘 다 되거나 둘 다 안 돼요). 관리자는 포인트가 차감되지 않아요
+create or replace function public.buy_item(p_item text)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_price int;
+  v_points int;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  select price into v_price from public.avatar_items where id = p_item;
+  if v_price is null then raise exception 'no_item'; end if;
+  if exists (select 1 from public.user_items where user_id = v_uid and item_id = p_item) then
+    raise exception 'already_owned';
+  end if;
+  if v_price > 0 and not public._add_points(v_uid, -v_price, 'avatar_item') then
+    raise exception 'not_enough_points';
+  end if;
+  insert into public.user_items (user_id, item_id) values (v_uid, p_item);
+  select points into v_points from public.profiles where id = v_uid;
+  return v_points;
+end $$;
+revoke all on function public.buy_item(text) from public, anon;
+grant execute on function public.buy_item(text) to authenticated;
+
+-- 7) 관리자 전용: 아이템 가격 변경 (관리자 확인은 서버가 해요)
+create or replace function public.set_item_price(p_item text, p_price int)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  if p_price is null or p_price < 0 or p_price > 100000 then raise exception 'bad_price'; end if;
+  update public.avatar_items set price = p_price where id = p_item;
+  if not found then raise exception 'no_item'; end if;
+end $$;
+revoke all on function public.set_item_price(text, int) from public, anon;
+grant execute on function public.set_item_price(text, int) to authenticated;
+
+
+-- ===== 025 =====
+-- 025: 글 수정에서 사진 추가·삭제·순서 변경
+--  · 내 글만 가능, 사진은 최대 5장, 사진 경로는 반드시 "내 폴더(내 id/)" 안의 올바른 이름이어야 해요
+--  · 기존 reorder_post_images(순서만 변경)는 그대로 두어요
+-- 여러 번 실행해도 안전해요. (024 다음에 실행)
+create or replace function public.set_post_images(p_post_id uuid, p_paths text[])
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_img text;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  p_paths := coalesce(p_paths, '{}');
+  if cardinality(p_paths) > 5 then raise exception 'too_many_images'; end if;
+  if (select count(distinct x) from unnest(p_paths) x) <> cardinality(p_paths) then raise exception 'invalid_image_path'; end if;
+  foreach v_img in array p_paths loop
+    if v_img !~ ('^' || v_uid::text || '/[0-9a-fA-F-]{36}\.(webp|jpg)$') then raise exception 'invalid_image_path'; end if;
+  end loop;
+  perform 1 from public.posts where id = p_post_id and author_id = v_uid for update;
+  if not found then raise exception 'forbidden'; end if;
+  update public.posts set image_paths = p_paths where id = p_post_id;
+end $$;
+revoke all on function public.set_post_images(uuid, text[]) from public, anon;
+grant execute on function public.set_post_images(uuid, text[]) to authenticated;
+
+-- ===== 026 =====
+-- 026: 프로필 수정 확장 — 이름(실명, 필수) 수정 + 알림 설정 3가지
+--  · 알림 3가지: ① 내 글에 댓글이 달렸을 때  ② 내 글이 공유됐을 때  ③ 내 글에 좋아요(하트)를 받았을 때
+--  · 각각 켜고 끌 수 있어요. 기본은 "켜짐". 끄면 그 종류의 알림은 아예 만들어지지 않아요.
+--  · 이름(실명)은 비공개예요. 다른 사람은 볼 수 없어요(프로필 공개 조회 권한에 name 이 없음).
+--  · 알림 표는 이전처럼 잠겨 있어요(RLS). 본인도 직접 못 건드리고 함수로만 읽고 읽음 처리해요.
+-- 여러 번 실행해도 안전해요. (025 다음에 실행)
+
+-- 1) 알림 설정 칸 3개 (기본 켜짐)
+alter table public.profiles add column if not exists notify_comment boolean not null default true;
+alter table public.profiles add column if not exists notify_share   boolean not null default true;
+alter table public.profiles add column if not exists notify_like    boolean not null default true;
+
+-- 2) 알림 종류에 댓글·공유 추가
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check check (kind in ('like', 'comment', 'share'));
+
+-- 3) 하트 알림: 받는 사람이 꺼 두었으면 알림을 만들지 않아요 (하트 자체는 그대로 동작)
+create or replace function public.toggle_like(p_post_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_author uuid;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  delete from public.likes where post_id = p_post_id and user_id = v_uid;
+  if found then return false; end if;
+  select author_id into v_author from public.posts where id = p_post_id and status = 'active';
+  if not found then return true; end if;
+  insert into public.likes (post_id, user_id) values (p_post_id, v_uid) on conflict do nothing;
+  if v_author <> v_uid
+     and not exists (select 1 from public.blocks where blocker_id = v_author and blocked_id = v_uid) then
+    insert into public.like_notified (post_id, user_id) values (p_post_id, v_uid) on conflict do nothing;
+    if found
+       and exists (select 1 from public.profiles where id = v_author and notify_like) then
+      insert into public.notifications (user_id, kind, post_id) values (v_author, 'like', p_post_id)
+      on conflict (user_id, kind, post_id) where read_at is null
+      do update set count = public.notifications.count + 1, updated_at = now();
+    end if;
+  end if;
+  return true;
+end $$;
+revoke all on function public.toggle_like(uuid) from public, anon, authenticated;
+grant execute on function public.toggle_like(uuid) to authenticated;
+
+-- 4) 댓글 알림: 댓글이 달리면 글쓴이에게 (본인 댓글·차단한 사람·알림 끈 경우는 제외). 읽기 전까지는 1줄로 묶어요
+create or replace function public.notify_on_comment()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_author uuid;
+begin
+  select author_id into v_author from public.posts where id = new.post_id and status = 'active';
+  if v_author is null or v_author = new.author_id then return null; end if;
+  if exists (select 1 from public.blocks where blocker_id = v_author and blocked_id = new.author_id) then return null; end if;
+  if not exists (select 1 from public.profiles where id = v_author and notify_comment) then return null; end if;
+  insert into public.notifications (user_id, kind, post_id) values (v_author, 'comment', new.post_id)
+  on conflict (user_id, kind, post_id) where read_at is null
+  do update set count = public.notifications.count + 1, updated_at = now();
+  return null;
+end $$;
+revoke all on function public.notify_on_comment() from public, anon, authenticated;
+
+drop trigger if exists comments_notify on public.comments;
+create trigger comments_notify after insert on public.comments
+  for each row execute function public.notify_on_comment();
+
+-- 5) 공유 알림: 앱에서 공유 버튼을 누르면 호출. 같은 사람이 같은 글을 여러 번 공유해도 알림은 1번만 세요(도배 방지)
+create table if not exists public.share_notified (
+  post_id uuid not null references public.posts(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  primary key (post_id, user_id)
+);
+alter table public.share_notified enable row level security;
+revoke all on public.share_notified from anon, authenticated;
+
+create or replace function public.notify_share(p_post_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_author uuid;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  select author_id into v_author from public.posts where id = p_post_id and status = 'active';
+  if v_author is null or v_author = v_uid then return; end if;
+  if exists (select 1 from public.blocks where blocker_id = v_author and blocked_id = v_uid) then return; end if;
+  insert into public.share_notified (post_id, user_id) values (p_post_id, v_uid) on conflict do nothing;
+  if not found then return; end if;
+  if not exists (select 1 from public.profiles where id = v_author and notify_share) then return; end if;
+  insert into public.notifications (user_id, kind, post_id) values (v_author, 'share', p_post_id)
+  on conflict (user_id, kind, post_id) where read_at is null
+  do update set count = public.notifications.count + 1, updated_at = now();
+end $$;
+revoke all on function public.notify_share(uuid) from public, anon, authenticated;
+grant execute on function public.notify_share(uuid) to authenticated;
+
+-- 6) 프로필 수정: 이름(실명)·알림 설정 3개 추가. 바뀐 칸만 보내요
+drop function if exists public.update_profile(text, text, text[], text, text, text);
+create or replace function public.update_profile(
+  p_nickname text default null, p_region_code text default null, p_interests text[] default null,
+  p_gender text default null, p_age_group text default null, p_industry text default null,
+  p_name text default null,
+  p_notify_comment boolean default null, p_notify_share boolean default null, p_notify_like boolean default null
+) returns void language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  if p_name is not null then
+    p_name := btrim(p_name);
+    if char_length(p_name) < 1 or char_length(p_name) > 30 then raise exception 'invalid_name'; end if;   -- 실명은 비울 수 없어요
+  end if;
+  if p_nickname is not null then
+    p_nickname := btrim(p_nickname);
+    if p_nickname !~ '^[0-9A-Za-z가-힣_]{2,12}$' then raise exception 'invalid_nickname'; end if;
+    if exists (select 1 from public.profiles where lower(nickname) = lower(p_nickname) and id <> v_uid) then
+      raise exception 'nickname_taken';
+    end if;
+  end if;
+  if p_region_code is not null
+     and not exists (select 1 from public.regions where code = p_region_code and level >= 2) then
+    raise exception 'invalid_region';
+  end if;
+  if p_interests is not null then
+    if cardinality(p_interests) < 1 then raise exception 'interests_required'; end if;
+    if cardinality(p_interests) > 8
+       or exists (select 1 from unnest(p_interests) i where i not in (select id from public.categories)) then
+      raise exception 'invalid_interests';
+    end if;
+  end if;
+  if p_gender is not null and p_gender not in ('male', 'female', 'none') then raise exception 'invalid_profile_extra'; end if;
+  if p_age_group is not null and p_age_group not in ('10s', '20s', '30s', '40s', '50s', '60s') then raise exception 'invalid_profile_extra'; end if;
+  if p_industry is not null and p_industry not in ('food', 'cafe', 'beauty', 'fashion', 'edu', 'health', 'retail', 'service', 'etc', 'none') then
+    raise exception 'invalid_profile_extra';
+  end if;
+  update public.profiles set
+    name           = coalesce(p_name, name),
+    nickname       = coalesce(p_nickname, nickname),
+    region_code    = coalesce(p_region_code, region_code),
+    interests      = coalesce(p_interests, interests),
+    gender         = coalesce(p_gender, gender),
+    age_group      = coalesce(p_age_group, age_group),
+    industry       = coalesce(p_industry, industry),
+    notify_comment = coalesce(p_notify_comment, notify_comment),
+    notify_share   = coalesce(p_notify_share, notify_share),
+    notify_like    = coalesce(p_notify_like, notify_like)
+  where id = v_uid and onboarded;
+  perform public._check_profile_complete(v_uid);
+end $$;
+revoke all on function public.update_profile(text, text, text[], text, text, text, text, boolean, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.update_profile(text, text, text[], text, text, text, text, boolean, boolean, boolean) to authenticated;

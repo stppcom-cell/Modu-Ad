@@ -16,12 +16,14 @@ await build({
   outdir: out, outbase: 'web', bundle: true, splitting: true, format: 'esm', minify: true, sourcemap: false,
   target: ['es2022'], legalComments: 'none', logLevel: 'warning',
 });
-for (const f of ['css/base.css', 'css/components.css', 'css/views.css', 'css/legal.css']) {
+for (const f of ['css/base.css', 'css/components.css', 'css/views.css', 'css/web.css', 'css/legal.css']) {
   const { default: esb } = await import('esbuild');
   const r = await esb.transform(fs.readFileSync(path.join('web', f), 'utf8'), { loader: 'css', minify: true });
   fs.writeFileSync(path.join(out, f), r.code);
 }
 fs.rmSync(path.join(out, 'js/config.sample.js'), { force: true });
+// 아바타 팩은 원본 그대로(압축·수정 없이) 복사
+fs.cpSync('web/js/avatar', path.join(out, 'js/avatar'), { recursive: true });
 
 // 라이브러리(지도, 서버연결)를 내 사이트에서 직접 제공 → 외부 CDN 의존 감소
 const vendor = path.join(out, 'vendor');

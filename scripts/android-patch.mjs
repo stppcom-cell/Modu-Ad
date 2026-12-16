@@ -30,19 +30,19 @@ xml = xml.replace(/android:allowBackup="true"/, 'android:allowBackup="false"');
 fs.writeFileSync(manifest, xml);
 console.log('✅ AndroidManifest 설정 완료 (딥링크: ' + scheme + '://login-callback)');
 
-// ---- 전체 화면 시작(스플래시) 화면: 민트 바탕이 꽉 차고 가운데에 마스코트 ----
+// ---- 전체 화면 시작(스플래시) 화면: 하늘색 바탕에 마스코트 그림이 꽉 차요 ----
 try {
   const res = 'android/app/src/main/res';
-  const art = 'web/icons/icon-512.png';
+  const art = 'scripts/android-res/splash_art.webp';   // 폭 1080 기준(xxhdpi) 그림. 화면 크기에 맞게 자동 축소/확대돼요
   if (fs.existsSync(res) && fs.existsSync(art)) {
-    fs.mkdirSync(`${res}/drawable-nodpi`, { recursive: true });
+    fs.mkdirSync(`${res}/drawable-xxhdpi`, { recursive: true });
     fs.mkdirSync(`${res}/drawable`, { recursive: true });
-    fs.copyFileSync(art, `${res}/drawable-nodpi/splash_art.png`);
+    fs.copyFileSync(art, `${res}/drawable-xxhdpi/splash_art.webp`);
     fs.writeFileSync(`${res}/drawable/splash_full.xml`, `<?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <gradient android:angle="315" android:startColor="#f4fffa" android:centerColor="#c9f5e6" android:endColor="#8fe3c6" />
+            <gradient android:angle="270" android:startColor="#1590FE" android:endColor="#D6EBFF" />
         </shape>
     </item>
     <item android:gravity="center">
@@ -57,7 +57,7 @@ try {
         st = st.replace(/(<style name="AppTheme\.NoActionBarLaunch"[^>]*>)/, `$1
         <item name="android:windowBackground">@drawable/splash_full</item>
         <item name="android:background">@drawable/splash_full</item>
-        <item name="android:windowSplashScreenBackground">#c9f5e6</item>`);
+        <item name="android:windowSplashScreenBackground">#1590FE</item>`);
         fs.writeFileSync(styles, st);
       }
     }
