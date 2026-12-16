@@ -20,3 +20,10 @@
 
 /* 아래 초록 언덕 */
 .page.home .me-hills { bottom: 0; height: 130px; }
+
+/* 폰: 화면 맨 위·아래(당겨서 늘어나는 여백 포함)도 하늘색 → 연한 초록 */
+@media (max-width: 767px) {
+  html { background: linear-gradient(180deg, #b9ecff 0, #d3f4ff 30%, #e4f8ec 70%, #d6f3e2 100%) fixed; }
+  body { background: transparent; }
+  .page.home .topbar { background: linear-gradient(180deg, #b9ecffF5, #d3f4ffEE); }
+}
