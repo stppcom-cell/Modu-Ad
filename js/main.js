@@ -9,12 +9,15 @@ import { toast } from './lib/dom.js';
 import { friendlyError } from './lib/errors.js';
 import { signOut } from './services/auth.js';
 import { mountWebHeader } from './components/webHeader.js';
+import { setupNavAutoHide } from './lib/navAutoHide.js';
 
 const app = document.getElementById('app');
 const splash = document.getElementById('splash');
 // 스플래시(앱 아이콘 화면)는 최소 1.2초 보여줘요
 const splashStart = Date.now();
 const hideSplash = () => setTimeout(() => splash?.remove(), Math.max(0, 1200 - (Date.now() - splashStart)));
+
+setupNavAutoHide();   // 아래로 내리면 하단 메뉴 숨김, 맨 위에서 다시 보임
 
 route('/login', () => import('./views/login.js'));
 route('/onboarding', () => import('./views/onboarding.js'));

@@ -311,7 +311,9 @@ export async function render({ params }) {
           h('span', { class: 'like-wrap' }, likeBtn),
           h('span', { class: 'stat-mini' }, icon('comment', 17), `댓글 ${fmtNum(post.comment_count)}`),
           viewEl,
-          h('button', { class: 'share-btn', 'aria-label': '공유', onclick: () => { const tt = splitPost(post.content).title; return shareLink({ title: tt || '참말로유', text: `[참말로유] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin}/#/post/${post.id}` }); } }, icon('share', 18), '공유')),
+          h('button', { class: 'share-btn', 'aria-label': '공유', onclick: async () => { const tt = splitPost(post.content).title; const shared = await shareLink({ title: tt || '참말로유', text: `[참말로유] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin}/#/post/${post.id}` });
+            if (shared && state.profile && post.author_id !== state.profile.id) api.notifyShare(post.id).catch(() => {});   // 글쓴이에게 공유 알림 (실패해도 무시)
+          } }, icon('share', 18), '공유')),
         bodyWrap,
         rewardBox,   // 글 아래: "이 글의 열람 포인트를 받았어요" 여부
         contactEl,

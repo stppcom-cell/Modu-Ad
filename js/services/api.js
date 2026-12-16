@@ -70,6 +70,7 @@ export async function listMyPosts() {
 // ----- 반응 -----
 export const toggleLike = (postId) => rpc('toggle_like', { p_post_id: postId });
 export const viewPost = (postId) => rpc('view_post', { p_post_id: postId });
+export const notifyShare = (postId) => rpc('notify_share', { p_post_id: postId });   // 내 글을 공유했다고 글쓴이에게 알림(1사람 1글 1번)
 export const claimViewReward = (postId) => rpc('claim_view_reward', { p_post_id: postId });
 export const getViewRewardStatus = (postId) => rpc('get_view_reward_status', { p_post_id: postId });
 
@@ -99,6 +100,8 @@ export const completeOnboarding = (p) => rpc('complete_onboarding', {
 export const updateProfile = (p) => rpc('update_profile', {
   p_nickname: p.nickname ?? null, p_region_code: p.region ?? null, p_interests: p.interests ?? null,
   p_gender: p.gender ?? null, p_age_group: p.ageGroup ?? null, p_industry: p.industry ?? null,
+  p_name: p.name ?? null,   // 이름(실명): 비공개
+  p_notify_comment: p.notifyComment ?? null, p_notify_share: p.notifyShare ?? null, p_notify_like: p.notifyLike ?? null,   // 알림 설정
 });
 export const isNicknameAvailable = (nick) => rpc('is_nickname_available', { p_nickname: nick });   // true/false 만 돌려줘요
 export const getPointStatus = () => rpc('get_point_status');   // 한도·곧 사라질 포인트(서버에서 만료 정리도 해 줘요)

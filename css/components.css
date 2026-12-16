@@ -69,6 +69,12 @@
   height: calc(var(--nav-h) + var(--safe-b)); padding-bottom: var(--safe-b);
   background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr);
   box-shadow: 0 -4px 18px rgba(13, 59, 123, 0.06);
+  transition: transform .25s ease;
+}
+/* 아래로 스크롤하면 하단 메뉴 숨김 (폰·태블릿만. PC 왼쪽 메뉴는 해당 없음) */
+@media (max-width: 1099px) {
+  body.nav-hidden .tabbar { transform: translate(-50%, 110%); }
+  body.nav-hidden #toasts { bottom: calc(var(--safe-b) + 18px); }
 }
 .tabbar button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; color: #8592a1; position: relative; }
 .tabbar button.active { color: var(--primary); }
