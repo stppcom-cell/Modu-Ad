@@ -17,6 +17,7 @@ import { attendanceCard } from '../components/attendance.js';
 import { appLogo } from '../lib/brand.js';
 import { miniCard, sectionHead, topCard, searchCard, nearbyCard, discoverCard, catEmoji } from '../components/homeBlocks.js';
 import { avatarFull } from '../components/avatarView.js';
+import { hillsDecor } from '../components/meDecor.js';
 
 // 새로 올라온 광고 몇 개마다 섹션을 하나씩 끼워 넣을지
 const ADS_PER_SECTION = 5;
@@ -184,6 +185,7 @@ export async function render({ query } = {}) {
     attend ? h('div', { class: 'mid-attend' }, attend.el) : '',
     nudgeEl, catChips,
     feedAnchor,
+    hillsDecor(),   // 맨 아래 연한 초록 언덕
     tabbar('home', sideEl, { hideOnPhone: true }));   // 휴대폰 홈은 아래 메뉴 없이 시원하게 (마이는 오른쪽 위 내 얼굴)
   return { el, cleanup: () => { offFocus(); offUnread(); } };
 }
