@@ -45,7 +45,7 @@ export function mountWebHeader(el) {
   const navBox = h('nav', { class: 'wh-nav', 'aria-label': '메인 메뉴' });
   const right = h('div', { class: 'wh-right' });
   const brand = h('button', { class: 'wh-brand', 'aria-label': '참말로유 홈으로', onclick: () => go('/home') },
-    svgEl(appLogo(40)), h('span', null, h('b', { class: 'brand-name' }, '참말로유'), h('small', null, '누구나 무료광고!')));
+    svgEl(appLogo(40)), h('span', null, h('b', { class: 'brand-name' }, '참말로유'), h('small', null, '누구나 무료광고')));
   el.append(brand, regionBtn, h('div', { class: 'wh-search' }, h('span', { class: 's-icon' }, icon('search', 18)), search), navBox, right);
 
   let fetchedUnread = false;

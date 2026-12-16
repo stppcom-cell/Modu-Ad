@@ -48,6 +48,15 @@ const ART = {
   megaphone: `<path d="M10 25h10l24-12v38L20 39H10z" fill="#ffb347" stroke="${S}" stroke-width="3" ${W}/>
     <path d="M20 39l4 14h8l-3-12" fill="#ff8a3d" stroke="${S}" stroke-width="3" ${W}/>
     <path d="M50 24c4 3 4 13 0 16" fill="none" stroke="${S}" stroke-width="3.2" ${W}/>`,
+  // 가게 (오늘도 좋은 가게)
+  store: `<path d="M8 28h48v26a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z" fill="#ffd9a0" stroke="${S}" stroke-width="3" ${W}/>
+    <path d="M6 14h52l4 12a8 8 0 0 1-15 2 8 8 0 0 1-15 0 8 8 0 0 1-15 0 8 8 0 0 1-15-2z" fill="#ff7aa2" stroke="${S}" stroke-width="3" ${W}/>
+    <path d="M18 14l-2 14M32 14v14M46 14l2 14" stroke="#fff" stroke-width="3.500" ${W}/>
+    <rect x="14" y="36" width="14" height="12" rx="2" fill="#7fd0ff" stroke="${S}" stroke-width="2.500"/><rect x="36" y="36" width="14" height="21" rx="2" fill="#7fd0ff" stroke="${S}" stroke-width="2.500"/>`,
+  // 선물 (이벤트 참여하기)
+  gift: `<rect x="8" y="26" width="48" height="12" rx="3" fill="#ffe08a" stroke="${S}" stroke-width="3"/>
+    <path d="M12 38h40v18a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3z" fill="#ffd36b" stroke="${S}" stroke-width="3" ${W}/>
+    <path d="M32 26v33" stroke="#ff5f86" stroke-width="7"/><path d="M32 26c-4-12-16-10-14-4s12 4 14 4zM32 26c4-12 16-10 14-4s-12 4-14 4z" fill="#ff7aa2" stroke="${S}" stroke-width="3" ${W}/>`,
   // 별 / 동전 / 하트 (내 광고 · 보유 포인트 · 연속 출석 숫자 옆 그림)
   star: `<path d="m32 5 8.6 17.6 19.4 2.8-14 13.7 3.3 19.3L32 49.300 14.700 58.400 18 39.100 4 25.400l19.400-2.800z" fill="#ffc83d" stroke="#e59a12" stroke-width="3" ${W}/>`,
   coin: `<ellipse cx="32" cy="44" rx="22" ry="9" fill="#e59a12"/><path d="M10 28v16c0 5 10 9 22 9s22-4 22-9V28z" fill="#f6b21a"/><ellipse cx="32" cy="28" rx="22" ry="9" fill="#ffd45a" stroke="#e59a12" stroke-width="2.500"/><ellipse cx="32" cy="28" rx="12" ry="4.500" fill="#f6b21a"/>`,

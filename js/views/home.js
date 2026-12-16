@@ -18,6 +18,7 @@ import { appLogo } from '../lib/brand.js';
 import { miniCard, sectionHead, topCard, searchCard, nearbyCard, discoverCard, catEmoji } from '../components/homeBlocks.js';
 import { avatarFull } from '../components/avatarView.js';
 import { hillsDecor } from '../components/meDecor.js';
+import { menuIcon } from '../lib/menuIcons.js';
 
 // 새로 올라온 광고 몇 개마다 섹션을 하나씩 끼워 넣을지
 const ADS_PER_SECTION = 5;
@@ -61,7 +62,7 @@ export async function render({ query } = {}) {
   function drawHead() {
     fill(regionBtn, icon('pin', 16), (f.region === '' ? '전국 전체' : (f.region || state.profile?.region_code ? regionLabel(f.region || state.profile.region_code) : '전국 전체')), icon('chevronDown', 16));
     fill(head,
-      h('span', { class: 'brand' }, svgEl(appLogo(36)), h('span', null, h('b', { class: 'brand-name' }, '참말로유'), h('small', { class: 'brand-sub' }, '누구나 무료광고!'))),
+      h('span', { class: 'brand' }, svgEl(appLogo(36)), h('span', null, h('b', { class: 'brand-name' }, '참말로유'), h('small', { class: 'brand-sub' }, '누구나 무료광고'))),
       state.profile ? h('button', { class: 'icon-btn bell', 'aria-label': '알림', onclick: () => go('/notifications') }, icon('bell', 24), state.unread > 0 ? h('i', { class: 'bell-dot' }, state.unread > 9 ? '9+' : String(state.unread)) : '') : '',
       state.profile
         ? h('button', { class: 'avatar-btn', 'aria-label': '마이 페이지', onclick: () => go('/me') }, avatarFull(state.profile.avatar, 46, '#d8e5f4'))
@@ -175,6 +176,18 @@ export async function render({ query } = {}) {
   const ctaBar = h('button', { class: 'home-cta', onclick: () => go('/compose') },
     h('span', { class: 'cta-plus' }, icon('plus', 22)), h('b', null, '무료 광고 등록하기'), icon('chevronRight', 20));
 
+  // 바로가기 5칸 (참고 그림처럼)
+  const shortcut = (ico, label, onclick) => h('button', { class: 'home-tile', onclick },
+    menuIcon(ico, 56), h('span', { class: 'lbrow' }, h('span', { class: 'lb' }, label), icon('chevronRight', 15)));
+  const shortcuts = h('nav', { class: 'home-tiles', 'aria-label': '바로가기' },
+    shortcut('store', '오늘도 좋은 가게', toFeed),
+    shortcut('coins', '포인트 받기', () => go(state.profile ? '/rewards' : '/login')),
+    shortcut('megaphone', '광고 등록하기', () => go('/compose')),
+    shortcut('gift', '이벤트 참여하기', () => (state.categories.some((c) => c.id === 'event') ? pickCat('event') : toFeed())),
+    shortcut('star', '마이페이지', () => go(state.profile ? '/me' : '/login')));
+  const homeFoot = h('div', { class: 'me2-foot' },
+    h('div', { class: 'brand-line' }, h('i'), h('b', null, '참말로유'), h('em', null, '|'), h('span', null, '누구나 무료광고'), h('i')));
+
   add(feedAnchor, h('div', { class: 'tabs-wrap' }, regionBtn), feed, moreWrap);
 
   const el = h('main', { class: 'page home' },
@@ -183,8 +196,9 @@ export async function render({ query } = {}) {
       h('button', { class: 'btn primary top-cta', onclick: () => go('/compose') }, icon('plus', 18), '광고 등록하기')),
     banner, ctaBar,
     attend ? h('div', { class: 'mid-attend' }, attend.el) : '',
-    nudgeEl, catChips,
+    shortcuts, nudgeEl, catChips,
     feedAnchor,
+    homeFoot,
     hillsDecor(),   // 맨 아래 연한 초록 언덕
     tabbar('home', sideEl, { hideOnPhone: true }));   // 휴대폰 홈은 아래 메뉴 없이 시원하게 (마이는 오른쪽 위 내 얼굴)
   return { el, cleanup: () => { offFocus(); offUnread(); } };
