@@ -3,10 +3,11 @@ import { h, add, fill, icon, toast, timeAgo, fmtNum, openSheet, confirmDialog, c
 import { state, categoryById } from '../state.js';
 import * as api from '../services/api.js';
 import { refreshPoints } from '../services/auth.js';
-import { photoImg, thumbUrl, removePostImages } from '../services/storage.js';
-import { avatarBadge, avatarFull } from '../components/avatarView.js';
+import { photoImg, thumbUrl, removePostImages, uploadImages } from '../services/storage.js';
+import { photoManager } from '../components/photoManager.js';
+import { avatarFull } from '../components/avatarView.js';
 import { avBg, badgeText } from '../components/postCard.js';
-import { splitPost, joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT, CONTACT_MAX, CONTACT_HINT, telHref, contactEnabled } from '../lib/content.js';
+import { splitPost, joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT, CONTACT_MAX, CONTACT_HINT, CONTACT_LOCK_NOTE, telHref, contactEnabled } from '../lib/content.js';
 import { mapLinks } from '../lib/maplinks.js';
 import { friendlyError } from '../lib/errors.js';
 import { loadRegions } from '../lib/regions.js';
@@ -102,7 +103,7 @@ export async function render({ params }) {
         clear(commentsBox);
         if (!rows.length) add(commentsBox, h('p', { class: 'muted small', style: { padding: '10px 0' } }, '첫 댓글을 남겨 보세요.'));
         rows.forEach((c) => add(commentsBox, h('div', { class: 'comment' },
-          avatarBadge(c.avatar, 36, avBg(c.author_id)),
+          avatarFull(c.avatar, 52, avBg(c.author_id)),
           h('div', { class: 'c-body' },
             h('div', { class: 'c-name' }, c.nickname, h('span', { class: 'muted small', style: { marginLeft: '6px', fontWeight: 400 } }, timeAgo(c.created_at))),
             h('div', { class: 'c-text' }, c.content)),
@@ -141,17 +142,10 @@ export async function render({ params }) {
       const { title: t0, body: b0 } = splitPost(post.content);
       const titleIn = h('input', { class: 'input', maxlength: TITLE_MAX, 'aria-label': '제목' });
       const ta = h('textarea', { class: 'textarea', maxlength: BODY_MAX, 'aria-label': '상세 내용' });
-      const placeIn = h('input', { class: 'input', maxlength: 80, placeholder: '예: 부산 해운대구 우동 123', 'aria-label': '위치' });
+      const placeIn = h('input', { class: 'input', maxlength: 80, placeholder: '예: 부산 해운대구 우동 123 / 해운대역', 'aria-label': '위치' });
       const contactIn = h('input', { class: 'input', maxlength: CONTACT_MAX, placeholder: '예: 010-1234-5678 / 카카오톡 ID', 'aria-label': '연락처' });
       titleIn.value = t0; ta.value = b0; placeIn.value = post.place_name || ''; contactIn.value = post.contact || '';
-      let order = [...(post.image_paths || [])];
-      const photosBox = h('div', { class: 'thumbs reorder' });
-      const drawOrder = () => fill(photosBox, ...order.map((pth, i) => h('div', { class: `thumb ${i === 0 ? 'first' : ''}` },
-        h('img', { src: thumbUrl(pth), alt: `사진 ${i + 1}` }),
-        h('div', { class: 'mv' },
-          h('button', { type: 'button', 'aria-label': '앞으로', disabled: i === 0, onclick: () => { [order[i - 1], order[i]] = [order[i], order[i - 1]]; drawOrder(); } }, '◀'),
-          h('button', { type: 'button', 'aria-label': '뒤로', disabled: i === order.length - 1, onclick: () => { [order[i + 1], order[i]] = [order[i], order[i + 1]]; drawOrder(); } }, '▶')))));
-      drawOrder();
+      const pm = photoManager((post.image_paths || []).map((path) => ({ path })), { max: 5, thumbOf: thumbUrl });   // 사진 추가·삭제·순서 변경
       const save = h('button', { class: 'btn primary block', onclick: async () => {
         const title = titleIn.value.trim();
         if (!title) return toast('제목을 입력해 주세요');
@@ -164,20 +158,31 @@ export async function render({ params }) {
             await api.updatePost(post.id, { content, place_name: place, contact });
             post.content = content; post.place_name = place; post.contact = contact; post.has_contact = !!contact;
           }
-          if (order.join('|') !== (post.image_paths || []).join('|')) {
-            await api.reorderImages(post.id, order);
-            post.image_paths = order;
-            fill(strip, ...order.map((pp, i) => photoImg(pp, { eager: i === 0, alt: `첨부 사진 ${i + 1}` })));
+          const cur = pm.items();
+          const oldPaths = post.image_paths || [];
+          const sameAsBefore = cur.length === oldPaths.length && cur.every((x, i) => x.path === oldPaths[i]);
+          if (!sameAsBefore) {
+            save.textContent = '사진 올리는 중…';
+            const fresh = cur.filter((x) => x.file);
+            const uploaded = fresh.length ? await uploadImages(fresh.map((x) => x.file)) : [];
+            let k = 0;
+            const finalPaths = cur.map((x) => x.path || uploaded[k++]);
+            try { await api.setPostImages(post.id, finalPaths); } catch (e) { await removePostImages(uploaded); throw e; }   // 실패하면 방금 올린 사진도 정리
+            await removePostImages(oldPaths.filter((pp) => !finalPaths.includes(pp)));   // 뺀 사진은 저장소에서도 삭제 (용량 절약)
+            post.image_paths = finalPaths;
+            pm.revoke();
+            drawStrip();
           }
           drawContent(); drawPlace(); drawContact(); ctl.close(); toast('수정했어요');
-        } catch (e) { toast(friendlyError(e)); save.disabled = false; }
+        } catch (e) { toast(friendlyError(e)); save.disabled = false; save.textContent = '저장'; }
       } }, '저장');
       const ctl = openSheet(h('div', { class: 'sheet-body' },
         h('div', { class: 'block-title' }, '제목'), titleIn,
         h('div', { class: 'block-title' }, '상세 내용'), ta,
-        h('div', { class: 'block-title' }, '위치 (지명·주소)'), placeIn, h('p', { class: 'hint place-hint' }, PLACE_HINT),
-        contactEnabled() || post.contact ? h('div', null, h('div', { class: 'block-title' }, '연락처 (선택)'), contactIn, h('p', { class: 'hint place-hint' }, CONTACT_HINT)) : '',
-        order.length > 1 ? h('div', null, h('div', { class: 'block-title' }, '사진 순서 (◀ ▶ 로 옮기기, 맨 앞이 대표 사진)'), photosBox) : '',
+        h('div', { class: 'block-title' }, '위치 (정확한 지명이나 주소)'), placeIn, h('p', { class: 'hint place-hint' }, PLACE_HINT),
+        h('div', null, h('div', { class: 'block-title' }, '전화번호 / 연락처 (선택)'),
+          contactEnabled() || post.contact ? h('div', null, contactIn, h('p', { class: 'hint place-hint' }, CONTACT_HINT)) : h('div', { class: 'contact-lock' }, CONTACT_LOCK_NOTE)),
+        h('div', { class: 'block-title' }, '사진 (추가·삭제·순서 변경)'), pm.el,
         h('div', { style: { height: '10px' } }), save), { title: '글 수정' });
     }
     function reportFlow() {
@@ -200,7 +205,15 @@ export async function render({ params }) {
     drawContent();
     const imgs = post.image_paths || [];
     // 사진은 둥근 모서리로 깔끔하게, 가로 폭에 맞춰 세로로 이어서 보여줘요
-    const strip = imgs.length ? h('div', { class: 'detail-photos rounded' }, imgs.map((p, i) => photoImg(p, { eager: i === 0, alt: `첨부 사진 ${i + 1}` }))) : null;
+    const strip = h('div', { class: 'detail-photos rounded' });
+    const sheetEl = h('div', { class: 'detail-sheet nophoto' });
+    function drawStrip() {   // 사진이 바뀌면(수정) 다시 그려요
+      const list = post.image_paths || [];
+      fill(strip, ...list.map((p, i) => photoImg(p, { eager: i === 0, alt: `첨부 사진 ${i + 1}` })));
+      strip.classList.toggle('hidden', !list.length);
+      sheetEl.classList.toggle('no-photo-wide', !list.length);
+    }
+    drawStrip();
     // 사진을 누르면 크게, 한 번 더 누르면 닫힘
     function openLightbox(src) {
       const box = h('div', { class: 'lightbox', role: 'dialog', 'aria-label': '사진 크게 보기' }, h('img', { src, alt: '' }), h('span', { class: 'lb-hint' }, '한 번 더 누르면 닫혀요'));
@@ -212,7 +225,7 @@ export async function render({ params }) {
       document.body.append(box);
       cleanups.push(close);
     }
-    if (strip) strip.addEventListener('click', (e) => { const im = e.target.closest('img'); if (im) openLightbox(im.currentSrc || im.src); });
+    strip.addEventListener('click', (e) => { const im = e.target.closest('img'); if (im) openLightbox(im.currentSrc || im.src); });
 
     // 글쓴이 프로필 (아바타를 누르면)
     async function showProfile(uid) {
@@ -285,7 +298,7 @@ export async function render({ params }) {
 
     fill(root,
       backRow(),
-      h('div', { class: `detail-sheet nophoto ${strip ? '' : 'no-photo-wide'}` },
+      add(sheetEl,
         strip,
         h('div', { class: 'd-info' },   // PC: 오른쪽 칸 (사진은 왼쪽 칸)
         h('div', { class: 'tag-row' }, post.category ? h('span', { class: 'tag-badge' }, categoryById(post.category)?.name || '') : ''),
@@ -293,7 +306,7 @@ export async function render({ params }) {
         h('div', { class: 'd-author' },
           h('span', { class: 'meta' }, `${post.region_name || ''} · ${fmtDateTime(post.created_at)} (${timeAgo(post.created_at)})`),
           h('button', { class: 'author-chip', 'aria-label': `${post.nickname} 프로필 보기`, onclick: () => showProfile(post.author_id) },
-            avatarBadge(post.avatar, 34, avBg(post.author_id)), h('b', null, post.nickname))),
+            avatarFull(post.avatar, 48, avBg(post.author_id)), h('b', null, post.nickname))),
         h('div', { class: 'post-actions' },
           h('span', { class: 'like-wrap' }, likeBtn),
           h('span', { class: 'stat-mini' }, icon('comment', 17), `댓글 ${fmtNum(post.comment_count)}`),

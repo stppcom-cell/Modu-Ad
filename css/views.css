@@ -258,7 +258,7 @@
 
 /* ===== 데스크톱(PC): 왼쪽 메뉴(카테고리 포함) + 상단 검색줄 + 3열 목록 ===== */
 @media (min-width: 1100px) {
-  :root { --app-w: 1240px; --side-w: 236px; }
+  :root { --app-w: 1480px; --side-w: 236px; }
   #app { padding-left: var(--side-w); }
   .tabbar {
     top: 0; bottom: auto; height: 100vh; width: var(--side-w); max-width: none; padding: 18px 14px;
@@ -291,6 +291,7 @@
   .hb-text h2 { font-size: 46px; }
   .hb-art svg { width: 230px; }
   .feed { grid-template-columns: repeat(3, 1fr); }
+  @media (min-width: 1500px) { .feed { grid-template-columns: repeat(4, 1fr); } }
 }
 
 /* 글 상세: 위치 글자 + 지도 팝업 버튼, 수정 아이콘 */
@@ -429,7 +430,7 @@ b, strong, h1, h2, h3, h4 { font-weight: 800; }
 .detail-photos.rounded img { cursor: zoom-in; }
 
 .d-author { flex-wrap: wrap; gap: 4px 10px; }
-.author-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: #eef4fa; border-radius: 999px; padding: 3px 12px 3px 4px; cursor: pointer; }
+.author-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: #eef4fa; border-radius: 18px; padding: 3px 12px 3px 4px; cursor: pointer; }
 .prof-sheet { display: grid; justify-items: center; gap: 10px; padding-bottom: 14px; }
 .prof-av { border-radius: 24px; overflow: hidden; line-height: 0; background: #d8e5f4; border: 4px solid #fff; box-shadow: 0 6px 18px rgba(13, 59, 123, .22); }
 .prof-name { font-family: var(--display); font-size: 24px; }
@@ -516,14 +517,21 @@ b, strong, h1, h2, h3, h4 { font-weight: 800; }
 
 /* ===== 아바타 (아바타 팩) ===== */
 /* 꾸미기 화면: 그림을 크게 (팩 파일은 그대로 두고 화면 크기만 키워요) */
-.av-page .av { max-width: 560px; }
-.av-page .av .v { margin: 4px 0; }
-.av-page .av .v svg { width: min(78vw, 340px); height: auto; }
-.av-page .av .g { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
-@media (min-width: 768px) { .av-page .av .v svg { width: 380px; } }
-.av-cost { position: sticky; bottom: 0; z-index: 12; margin: 10px 12px 0; padding: 10px 14px calc(10px + var(--safe-b)); border-radius: 16px 16px 0 0; background: #fff; border: 1.5px solid #cfdcf0; box-shadow: 0 -6px 18px rgba(13, 59, 123, .12); font-size: 14px; }
-.av-cost b { font-size: 18px; color: var(--primary-dark); }
-.av-cost small { display: block; margin-top: 2px; color: var(--muted); }
+.av-page .av { max-width: 860px; display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-areas: "p c0" "v c0" "b c0" "m c0" "t t" "c c" "g g"; column-gap: 14px; align-items: start; }
+.av-page .av .p { grid-area: p; }
+.av-page .av .v { grid-area: v; margin: 4px 0; }
+.av-page .av .b { grid-area: b; }
+.av-page .av .m { grid-area: m; }
+.av-page .av .t { grid-area: t; }
+.av-page .av .c { grid-area: c; }
+.av-page .av .g { grid-area: g; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); max-height: 440px; }
+.av-page .av .av-cost { grid-area: c0; text-align: left; }
+@media (min-width: 768px) { .av-page .av { grid-template-columns: 230px minmax(0, 1fr); } .av-page .av .g { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } }
+@media (max-width: 420px) { .av-page .av { grid-template-columns: 150px minmax(0, 1fr); column-gap: 8px; } .av-page .av .b { flex-wrap: wrap; } }
+.av-cost { margin: 8px 0; padding: 12px 14px; border-radius: 16px; background: #fff; border: 1.5px solid #cfdcf0; font-size: 14px; line-height: 1.5; }
+.av-cost b { display: block; font-size: 20px; color: var(--primary-dark); }
+.av-cost small { display: block; margin-top: 6px; color: var(--muted); }
+.av-cost .after { display: block; margin-top: 2px; }
 .av-cost.short { border-color: #f0b3b0; background: #fff6f5; }
 .av-cost.short b, .av-cost.short span { color: #b3261e; }
 .av-admin-wrap { margin: 18px auto 8px; max-width: 560px; background: #fff7e6; border: 1.5px solid #ffe0a3; border-radius: 14px; padding: 10px 14px; }
@@ -533,3 +541,8 @@ b, strong, h1, h2, h3, h4 { font-weight: 800; }
 .av-admin-row .nm { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; }
 .av-admin-row .input { width: 86px; padding: 7px 8px; }
 .avatar-body { overflow: hidden; }
+
+/* 사진 고르기 (쓰기·수정 공통) */
+.thumbs.reorder .thumb .rm { position: absolute; top: 3px; right: 3px; }
+.thumbs.reorder .thumb .mv button { position: static; }
+.contact-lock { margin-top: 6px; background: #eef4fb; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: #435063; line-height: 1.5; }

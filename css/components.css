@@ -176,7 +176,7 @@
 }
 
 /* ===== 036: 휴대폰 홈 — 아래 메뉴 숨김 / 내 얼굴 버튼 / 카테고리 칩 ===== */
-.avatar-btn { width: 44px; height: 44px; padding: 0; border: 2px solid #bed2ea; border-radius: 50%; background: #fff; display: grid; place-items: center; overflow: hidden; flex: none; }
+.avatar-btn { width: 50px; height: 66px; padding: 0; border: 2px solid #bed2ea; border-radius: 14px; background: #fff; display: grid; place-items: center; overflow: hidden; flex: none; }
 .cat-chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px 2px; scrollbar-width: none; }
 .cat-chips::-webkit-scrollbar { display: none; }
 .cchip { flex: none; border: 1.5px solid #cedbea; background: #fff; color: #2b394b; border-radius: 99px; padding: 7px 14px; font-weight: 800; font-size: 13.5px; }

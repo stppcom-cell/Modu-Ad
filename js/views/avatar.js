@@ -17,7 +17,7 @@ export async function render() {
   const editorBox = h('div', { class: 'av-editor' }, h('p', { class: 'muted center' }, '불러오는 중…'));
   const costBar = h('div', { class: 'av-cost', role: 'status', 'aria-live': 'polite' });
   const adminBox = h('div');
-  const el = h('main', { class: 'page no-nav av-page' }, subbar('아바타 꾸미기'), h('div', { class: 'pad' }, editorBox, adminBox), costBar);
+  const el = h('main', { class: 'page no-nav av-page' }, subbar('아바타 꾸미기'), h('div', { class: 'pad' }, editorBox, adminBox));
 
   (async () => {
     try {
@@ -45,6 +45,7 @@ export async function render() {
         },
       });
 
+      editorBox.querySelector('.av')?.appendChild(costBar);   // 아바타 오른쪽 옆 칸
       // ----- 총 소요 포인트 (팩의 계산 방식과 같게: 갖고 있지 않은 유료 아이템만, 긴 옷이면 하의는 제외) -----
       const item = (id) => AS.CATALOG.find((i) => i.id === id);
       const isOwned = (i) => i.price === 0 || ownedSet.has(i.id);
@@ -53,11 +54,12 @@ export async function render() {
         const list = AS.SLOTS.map((k) => item(st[k])).filter((i) => i && !isOwned(i) && !(i.slot === 'bottom' && top && top.full));
         const cost = list.reduce((a, i) => a + i.price, 0);
         costBar.classList.toggle('short', !admin && cost > points);
-        if (!list.length) { costBar.replaceChildren(h('b', null, '총 0P'), h('span', null, ' · 지금 입은 옷은 모두 내 것이에요 (무료/보유)')); return; }
+        if (!list.length) { costBar.replaceChildren(h('small', null, '총 변경 비용'), h('b', null, '0P'), h('span', null, '지금 입은 옷은 모두 내 것이에요 (무료/보유)')); return; }
         const names = list.map((i) => `${i.name} ${fmtNum(i.price)}P`).join(' + ');
         const after = points - cost;
         costBar.replaceChildren(
-          h('div', null, h('b', null, `총 ${fmtNum(cost)}P`), h('span', null, admin ? '  (관리자는 포인트가 차감되지 않아요)' : `  ·  보유 ${fmtNum(points)}P → 구매 후 ${after >= 0 ? fmtNum(after) + 'P' : `${fmtNum(-after)}P 부족`}`)),
+          h('small', null, '총 변경 비용'), h('b', null, `${fmtNum(cost)}P`),
+          h('span', { class: 'after' }, admin ? '관리자는 포인트가 차감되지 않아요' : `보유 ${fmtNum(points)}P → 구매 후 ${after >= 0 ? fmtNum(after) + 'P' : `${fmtNum(-after)}P 부족`}`),
           h('small', null, names));
       }
       // 아이템/색/랜덤 등 무엇을 눌러도 바로 다시 계산 (팩의 버튼이 먼저 동작한 뒤 계산해요)

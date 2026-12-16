@@ -31,3 +31,5 @@ export function telHref(v) {
 // 연락처 입력은 개인정보처리방침 공지(12/15) 후 7일이 지난 시행일부터 열려요. (한국 시간 기준 날짜. 앞당기거나 미루려면 이 날짜만 바꾸세요)
 export const CONTACT_START = '2026-12-23';
 export const contactEnabled = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) >= CONTACT_START;
+
+export const CONTACT_LOCK_NOTE = `📞 전화번호(연락처) 입력은 ${CONTACT_START.slice(5, 7).replace(/^0/, '')}월 ${CONTACT_START.slice(8).replace(/^0/, '')}일부터 열려요. (개인정보처리방침 변경 7일 사전 공지 기간)`;

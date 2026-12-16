@@ -7,7 +7,7 @@ import { state, on } from '../state.js';
 import { go, currentPath, render as rerender } from '../router.js';
 import { pickRegion } from './regionPicker.js';
 import { loadRegions, regionLabel } from '../lib/regions.js';
-import { avatarBadge } from './avatarView.js';
+import { avatarFull } from './avatarView.js';
 import { getNotifications, logSearch } from '../services/api.js';
 
 const HIDE_ON = ['/login', '/onboarding'];
@@ -64,7 +64,7 @@ export function mountWebHeader(el) {
     }));
     fill(right,
       state.profile
-        ? h('button', { class: 'avatar-btn', 'aria-label': '마이 페이지', onclick: () => go('/me') }, avatarBadge(state.profile.avatar, 40, '#d8e5f4'))
+        ? h('button', { class: 'avatar-btn', 'aria-label': '마이 페이지', onclick: () => go('/me') }, avatarFull(state.profile.avatar, 46, '#d8e5f4'))
         : h('button', { class: 'btn ghost small', onclick: () => go('/login') }, '로그인'),
       h('button', { class: 'btn primary wh-cta', onclick: () => go('/compose') }, icon('edit', 18), '무료 광고하기'));
 
