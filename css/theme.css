@@ -30,19 +30,9 @@
 
 /* ===== 글자체: 제목·이름·바로가기는 둥글둥글한 "주아(Jua)" 글꼴 (본문은 기존 Pretendard) ===== */
 :root { --jua: 'Jua', 'Pretendard Variable', 'Noto Sans KR', system-ui, sans-serif; }
-.brand-name, .hb-text h2, .login h1, .me2-name, .me2-foot .brand-line b, .home-tile .lb, .me-tile .lb, .me-row .lb, .hsec-head h3, .side-brand .brand-name, .sheet-head strong {
+.brand-name, .hb-text h2, .login h1, .me2-name, .me2-foot .brand-line b, .me-tile .lb, .me-row .lb, .hsec-head h3, .side-brand .brand-name, .sheet-head strong {
   font-family: var(--jua); font-weight: 400; letter-spacing: -.2px;
 }
 .brand-sub, .brand small { font-family: var(--jua); font-weight: 400; }
 
-/* ===== 홈 바로가기 5칸 ===== */
-.home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 10px; padding: 12px 16px 0; }
-.home-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px 12px; border: 1px solid #d6edf8; border-radius: 24px; background: #ffffffF0; box-shadow: 0 4px 16px rgba(40, 130, 190, .1); color: #1b2f5c; }
-.home-tile:active { transform: scale(.98); }
-.home-tile .lbrow { display: flex; align-items: center; gap: 4px; }
-.home-tile .lb { font-size: 14.5px; text-align: center; line-height: 1.2; }
-.home-tile .lbrow svg { color: #6d7f9c; flex: none; }
-@media (min-width: 768px) { .home-tiles { padding: 14px 20px 0; gap: 14px; } .home-tile { flex-direction: column; padding: 18px 10px 14px; } .home-tile .lb { font-size: 18px; } .home-tile .lbrow svg { background: #e4f0ff; border-radius: 50%; padding: 5px; width: 26px; height: 26px; } }
 .page.home .me2-foot { margin: 22px 0 0; }
-.home-tile .lb { word-break: keep-all; }
-@media (max-width: 767px) { .home-tile .lbrow svg { display: none; } .home-tile .lb { font-size: 14px; } }

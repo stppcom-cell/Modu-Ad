@@ -4,8 +4,7 @@
 // 블록 모양은 components/homeBlocks.js, 서버 호출은 services/api.js
 import { h, add, fill, icon, debounce, clear, svgEl, fmtNum } from '../lib/dom.js';
 import { state, on } from '../state.js';
-import { getFeed, getHomeSections, logSearch, getPointStatus, getNotifications } from '../services/api.js';
-import { pointNudges } from '../components/pointGoal.js';
+import { getFeed, getHomeSections, logSearch, getNotifications } from '../services/api.js';
 import { showProfileBonusPopup } from '../components/profileBonusPopup.js';
 import { postCard } from '../components/postCard.js';
 import { tabbar } from '../components/tabbar.js';
@@ -18,7 +17,6 @@ import { appLogo } from '../lib/brand.js';
 import { miniCard, sectionHead, topCard, searchCard, nearbyCard, discoverCard, catEmoji } from '../components/homeBlocks.js';
 import { avatarFull } from '../components/avatarView.js';
 import { hillsDecor } from '../components/meDecor.js';
-import { menuIcon } from '../lib/menuIcons.js';
 
 // 새로 올라온 광고 몇 개마다 섹션을 하나씩 끼워 넣을지
 const ADS_PER_SECTION = 5;
@@ -45,7 +43,6 @@ export async function render({ query } = {}) {
   } });
   const head = h('div', { class: 'home-head' });
   const catChips = h('nav', { class: 'cat-chips', 'aria-label': '카테고리' });   // 휴대폰용 얇은 카테고리 줄(PC는 왼쪽 메뉴)
-  const nudgeEl = h('div', { class: 'home-nudge' });
   const sec = {};   // 광고 사이에 끼울 섹션들 (서버에서 받은 뒤 채워짐)
   const sideEl = h('div');
   const feedTitle = h('div', { class: 'hsec-head' });
@@ -157,7 +154,6 @@ export async function render({ query } = {}) {
   if (state.showProfileBonus) { state.showProfileBonus = false; setTimeout(showProfileBonusPopup, 400); }   // 가입 직후 1번
   if (state.profile) {   // 알림 개수 + 곧 사라지는 포인트/한도 안내 (서버 1번씩)
     getNotifications().then((d) => { state.unread = d?.unread || 0; drawHead(); }).catch(() => {});
-    getPointStatus().then((st) => fill(nudgeEl, ...pointNudges(st))).catch(() => {});
   }
   const offUnread = on('unread', () => drawHead());
 
@@ -176,15 +172,6 @@ export async function render({ query } = {}) {
   const ctaBar = h('button', { class: 'home-cta', onclick: () => go('/compose') },
     h('span', { class: 'cta-plus' }, icon('plus', 22)), h('b', null, '무료 광고 등록하기'), icon('chevronRight', 20));
 
-  // 바로가기 5칸 (참고 그림처럼)
-  const shortcut = (ico, label, onclick) => h('button', { class: 'home-tile', onclick },
-    menuIcon(ico, 56), h('span', { class: 'lbrow' }, h('span', { class: 'lb' }, label), icon('chevronRight', 15)));
-  const shortcuts = h('nav', { class: 'home-tiles', 'aria-label': '바로가기' },
-    shortcut('store', '오늘도 좋은 가게', toFeed),
-    shortcut('coins', '포인트 받기', () => go(state.profile ? '/rewards' : '/login')),
-    shortcut('megaphone', '광고 등록하기', () => go('/compose')),
-    shortcut('gift', '이벤트 참여하기', () => (state.categories.some((c) => c.id === 'event') ? pickCat('event') : toFeed())),
-    shortcut('star', '마이페이지', () => go(state.profile ? '/me' : '/login')));
   const homeFoot = h('div', { class: 'me2-foot' },
     h('div', { class: 'brand-line' }, h('i'), h('b', null, '참말로유'), h('em', null, '|'), h('span', null, '누구나 무료광고'), h('i')));
 
@@ -196,7 +183,7 @@ export async function render({ query } = {}) {
       h('button', { class: 'btn primary top-cta', onclick: () => go('/compose') }, icon('plus', 18), '광고 등록하기')),
     banner, ctaBar,
     attend ? h('div', { class: 'mid-attend' }, attend.el) : '',
-    shortcuts, nudgeEl, catChips,
+    catChips,
     feedAnchor,
     homeFoot,
     hillsDecor(),   // 맨 아래 연한 초록 언덕
