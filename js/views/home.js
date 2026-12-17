@@ -18,6 +18,7 @@ import { miniCard, sectionHead, topCard, searchCard, nearbyCard, discoverCard, c
 import { avatarFull } from '../components/avatarView.js';
 import { hillsDecor } from '../components/meDecor.js';
 import { referralNudge } from '../components/referralNudge.js';
+import { maybeShowReferralPopup, showGiftPopup } from '../components/referralPopup.js';
 
 // 새로 올라온 광고 몇 개마다 섹션을 하나씩 끼워 넣을지
 const ADS_PER_SECTION = 5;
@@ -159,7 +160,11 @@ export async function render({ query } = {}) {
   drawHead();
   reload();
   loadSections();
-  if (state.showProfileBonus) { state.showProfileBonus = false; setTimeout(showProfileBonusPopup, 400); }   // 가입 직후 1번
+  // 팝업은 한 번에 하나만: ① 도착한 추천 선물 → ② 가입 직후 프로필 보너스 → ③ 가끔 친구 추천 안내
+  const gifts = state.profile?.pending_gifts;
+  if (gifts?.length) setTimeout(() => showGiftPopup(gifts), 500);
+  else if (state.showProfileBonus) { state.showProfileBonus = false; setTimeout(showProfileBonusPopup, 400); }   // 가입 직후 1번
+  else setTimeout(maybeShowReferralPopup, 1200);
   if (state.profile) {   // 알림 개수 + 곧 사라지는 포인트/한도 안내 (서버 1번씩)
     getNotifications().then((d) => { state.unread = d?.unread || 0; drawHead(); }).catch(() => {});
   }

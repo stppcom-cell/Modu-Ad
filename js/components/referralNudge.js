@@ -5,7 +5,7 @@
 // 관리자는 포인트가 무제한이라 보여 주지 않아요.
 import { h, icon } from '../lib/dom.js';
 import { state } from '../state.js';
-import { getPointStatus, myPostCount } from '../services/api.js';
+import { myPostCount } from '../services/api.js';
 import { shareLink } from '../lib/share.js';
 
 const HOUR = 3600 * 1000;
@@ -44,9 +44,8 @@ function record(mode) {
   save(rec);
 }
 
-async function bonuses() {
-  try { const s = await getPointStatus(); return { ref: s?.referral_referrer_bonus || 1000, nu: s?.referral_new_bonus || 500 }; }
-  catch { return { ref: 1000, nu: 500 }; }
+function bonuses() {   // 설정값은 앱을 켤 때 이미 받아 와서 서버를 또 부르지 않아요
+  return { ref: state.settings.referral_referrer_bonus || 1000, nu: state.settings.referral_new_bonus || 500 };
 }
 
 function card(mode, b, onClose) {
@@ -54,8 +53,8 @@ function card(mode, b, onClose) {
   const url = `${state.config.APP_URL || location.origin + location.pathname}?ref=${code}`;
   const title = mode === 'new' ? '🎁 친구 추천하고 포인트 받으세요!' : '🎉 광고 척척 올리시네요! 친구도 초대해 보세요';
   const desc = mode === 'new'
-    ? `내 추천코드로 가입한 친구는 +${b.nu}P, 친구가 프로필을 완성하거나 첫 광고를 올리면 나는 +${b.ref}P!`
-    : `친구가 내 추천코드로 가입해서 첫 광고를 올리면 나는 +${b.ref}P, 친구는 +${b.nu}P를 받아요.`;
+    ? `내 추천코드로 가입한 친구는 +${b.nu}P, 친구가 프로필을 완성하거나 첫 광고를 올리면 나는 +${b.ref}P와 아바타 파츠 랜덤 선물!`
+    : `친구가 내 추천코드로 가입해서 첫 광고를 올리면 나는 +${b.ref}P와 아바타 파츠 랜덤 선물, 친구는 +${b.nu}P를 받아요.`;
   return h('section', { class: 'ref-nudge', role: 'region', 'aria-label': '친구 추천 혜택' },
     h('button', { class: 'rn-x', 'aria-label': '닫기', onclick: onClose }, '✕'),
     h('b', { class: 'rn-t' }, title),
@@ -74,7 +73,7 @@ export function referralNudge() {
     if (shownNow) { slot.append(card(shownNow.mode, shownNow.b, close)); return; }
     const mode = await decide();
     if (!mode) return;
-    const b = await bonuses();
+    const b = bonuses();
     record(mode);
     shownNow = { mode, b, uid: state.profile.id };
     slot.append(card(mode, b, close));

@@ -1,0 +1,75 @@
+// 친구 추천 팝업 2종
+//  ① maybeShowReferralPopup: 앱을 켜고 홈에 들어왔을 때 "가끔" (3일에 1번 이내, 열 때 50% 확률) 뜨는 안내
+//     "친구 추천하면 포인트 + 아바타 파츠 랜덤 선물!"  (몇 번 보여 줬는지는 이 기기에만 기억해요 → 서버 비용 0)
+//  ② showGiftPopup: 친구 추천이 성사돼서 서버가 실제로 지급한 아바타 파츠를 알려 주는 "선물 도착" 팝업
+import { h, fmtNum } from '../lib/dom.js';
+import { state } from '../state.js';
+import { go } from '../router.js';
+import { shareLink } from '../lib/share.js';
+import { avatarFull } from './avatarView.js';
+import { ackGifts } from '../services/api.js';
+
+const DAY = 24 * 3600 * 1000;
+const GAP = 3 * DAY;       // 이 기간 안에는 다시 안 띄워요
+const CHANCE = 0.5;        // 홈에 들어올 때마다 뜰 확률
+const SLOT_NAME = { hair: '머리', eyes: '눈', mouth: '입', top: '상의', bottom: '하의', shoes: '신발', head: '모자', face: '안경', neck: '목', hand: '손', back: '등' };
+
+let decided = false;   // 앱을 켠 뒤 "뜰지 말지"는 한 번만 정해요 (홈을 오가도 반복 안 됨)
+
+function openOverlay(card, label) {
+  const close = () => { document.removeEventListener('keydown', onKey); overlay.remove(); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const overlay = h('div', { class: 'lucky-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': label, onclick: (e) => { if (e.target === overlay) close(); } }, card(close));
+  document.addEventListener('keydown', onKey);
+  document.body.append(overlay);
+  overlay.querySelector('.btn.primary')?.focus();
+}
+
+export function maybeShowReferralPopup() {
+  const p = state.profile;
+  if (decided || !p || p.is_admin) return;   // 관리자는 포인트가 무제한이라 보여 주지 않아요
+  decided = true;
+  const key = `refpopup:${p.id}`;
+  let last = 0;
+  try { last = Number(localStorage.getItem(key)) || 0; } catch { /* 저장이 막힌 기기면 매번 확률만 적용 */ }
+  if (Date.now() - last < GAP || Math.random() >= CHANCE) return;
+  try { localStorage.setItem(key, String(Date.now())); } catch { /* 무시 */ }
+
+  const bonus = state.settings.referral_referrer_bonus ?? 1000;
+  const newBonus = state.settings.referral_new_bonus ?? 500;
+  const code = p.referral_code;
+  const url = `${state.config.APP_URL || location.origin + location.pathname}?ref=${code}`;
+  openOverlay((close) => h('div', { class: 'lucky-card' },
+    h('div', { class: 'lucky-title' }, '친구 추천하고 선물 받아요! 🎁'),
+    h('div', { class: 'lucky-amount' }, `+${fmtNum(bonus)}P`),
+    h('div', { class: 'lucky-lines' },
+      h('p', { class: 'lucky-desc' }, '+ 아바타 파츠 랜덤 선물 1개!'),
+      h('p', { class: 'lucky-desc' }, '친구가 내 추천코드로 가입해서 프로필을 완성하거나 첫 광고를 올리면 드려요.')),
+    h('p', { class: 'hint', style: { margin: '0 0 14px' } }, `가입한 친구도 ${fmtNum(newBonus)}P를 받아요.`),
+    h('div', { class: 'row gap' },
+      h('button', { class: 'btn ghost grow', onclick: close }, '나중에'),
+      h('button', { class: 'btn primary grow', onclick: async () => {
+        await shareLink({ title: '참말로유', url, text: `참말로유에서 무료로 홍보해요! 추천코드 ${code} 를 입력하고 가입하면 ${fmtNum(newBonus)}P를 받아요 🎁` });
+        close();
+      } }, '친구에게 공유하기'))), '친구 추천 혜택 안내');
+}
+
+/** 서버가 지급해 둔 선물(아바타 파츠 id 목록)을 알려 줘요. 보여 주는 즉시 "알림 완료" 처리해서 다시 안 떠요 */
+export function showGiftPopup(ids) {
+  const AS = window.AvatarSystem;
+  const items = (ids || []).map((id) => AS?.CATALOG?.find((i) => i.id === id)).filter(Boolean);
+  if (state.profile) state.profile.pending_gifts = [];
+  ackGifts().catch(() => {});
+  if (!items.length) return;
+  const first = items[0];
+  const preview = { ...(state.profile?.avatar || {}), [first.slot]: first.id };   // 내 아바타에 새 파츠를 입힌 모습
+  openOverlay((close) => h('div', { class: 'lucky-card' },
+    h('div', { class: 'lucky-title' }, '선물이 도착했어요! 🎁'),
+    h('div', { class: 'lucky-face' }, avatarFull(preview, 130, '#fff4d6')),
+    h('div', { class: 'lucky-lines' },
+      h('p', { class: 'lucky-desc' }, '친구 추천 보상으로 아바타 파츠를 받았어요'),
+      ...items.map((it) => h('p', { class: 'lucky-desc', style: { color: '#c47a00', fontWeight: 900 } }, `${SLOT_NAME[it.slot] || ''} · ${it.name}`))),
+    h('div', { class: 'row gap' },
+      h('button', { class: 'btn ghost grow', onclick: close }, '닫기'),
+      h('button', { class: 'btn primary grow', onclick: () => { close(); go('/avatar'); } }, '아바타 꾸미기'))), '아바타 파츠 선물');
+}

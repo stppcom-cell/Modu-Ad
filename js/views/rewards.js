@@ -46,7 +46,7 @@ export async function render() {
       row(cyc === days && claimed, `${days}일 연속 출석 보너스`, `+${s.streak_bonus || 60}P`, null,
         h('div', { class: 'streak' }, Array.from({ length: days }, (_, i) => h('i', { class: i + 1 <= cyc ? 'on' : (i + 1 === days ? 'gift' : '') }, i + 1 === days ? '🎁' : String(i + 1))))),
       row(false, '다른 사람의 글 열람하기', `+${s.view_click_reward || 4}P`, null, h('small', null, `글 안의 "포인트 받기" 버튼 · 글마다 1번 · 하루 최대 ${s.view_click_daily_cap || 20}P`)),
-      row(false, '친구 추천하기', `+${s.referral_referrer_bonus || 1000}P`, null, h('small', null, `친구가 프로필을 완성하거나 첫 광고를 올리면 나 ${s.referral_referrer_bonus || 1000}P · 추천코드로 가입한 친구 ${s.referral_new_bonus || 500}P`)),
+      row(false, '친구 추천하기', `+${s.referral_referrer_bonus || 1000}P`, null, h('small', null, `친구가 프로필을 완성하거나 첫 광고를 올리면 나 ${s.referral_referrer_bonus || 1000}P + 아바타 파츠 랜덤 선물 🎁 · 추천코드로 가입한 친구 ${s.referral_new_bonus || 500}P`)),
       row(false, `광고 1개 등록 시 ${s.post_cost ?? 300}P 사용`, '', null, h('small', null, `끌어올리기 ${s.bump_cost ?? 150}P (24시간에 1번, 맨 위 노출) · 이미 올린 글 수정은 무료`)),
       row(false, `포인트 유효기간 ${s.point_expire_days || 14}일 · 최대 ${fmtNum(s.point_cap || 1500)}P`, '', null, h('small', null, '적립 후 14일이 지나면 사라지고, 곧 사라질 포인트부터 먼저 써요. 1,500P가 넘게는 모을 수 없어요.')));
   }
