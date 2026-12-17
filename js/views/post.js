@@ -103,9 +103,9 @@ export async function render({ params }) {
         clear(commentsBox);
         if (!rows.length) add(commentsBox, h('p', { class: 'muted small', style: { padding: '10px 0' } }, '첫 댓글을 남겨 보세요.'));
         rows.forEach((c) => add(commentsBox, h('div', { class: 'comment' },
-          avatarFull(c.avatar, 52, avBg(c.author_id)),
+          h('button', { class: 'c-av', 'aria-label': `${c.nickname} 프로필 보기`, onclick: () => showProfile(c.author_id) }, avatarFull(c.avatar, 52, avBg(c.author_id))),
           h('div', { class: 'c-body' },
-            h('div', { class: 'c-name' }, c.nickname, h('span', { class: 'muted small', style: { marginLeft: '6px', fontWeight: 400 } }, timeAgo(c.created_at))),
+            h('div', { class: 'c-name' }, h('button', { class: 'c-nick', onclick: () => showProfile(c.author_id) }, c.nickname), h('span', { class: 'muted small', style: { marginLeft: '6px', fontWeight: 400 } }, timeAgo(c.created_at))),
             h('div', { class: 'c-text' }, c.content)),
           (c.is_mine || isAdmin) ? h('button', { class: 'icon-btn', 'aria-label': '댓글 삭제', onclick: async () => {
             if (!(await confirmDialog('댓글을 삭제할까요?', { okText: '삭제', danger: true }))) return;
@@ -228,6 +228,7 @@ export async function render({ params }) {
     strip.addEventListener('click', (e) => { const im = e.target.closest('img'); if (im) openLightbox(im.currentSrc || im.src); });
 
     // 글쓴이 프로필 (아바타를 누르면)
+    const wide = matchMedia('(min-width: 900px)').matches;   // PC·태블릿(넓은 화면)이면 아바타를 더 크게
     async function showProfile(uid) {
       const body = h('div', { class: 'sheet-body prof-sheet' }, h('p', { class: 'muted' }, '불러오는 중…'));
       openSheet(body, { title: '프로필' });
@@ -235,7 +236,7 @@ export async function render({ params }) {
         const u = await api.getPublicProfile(uid);
         if (!u) { fill(body, h('p', { class: 'muted' }, '정보를 찾지 못했어요.')); return; }
         fill(body,
-          h('div', { class: 'prof-av' }, avatarFull(u.avatar, 120, avBg(uid))),
+          h('div', { class: 'prof-av' }, avatarFull(u.avatar, wide ? 230 : 190, avBg(uid))),   // 프로필은 크게 보여요
           h('div', { class: 'prof-name' }, u.nickname),
           h('div', { class: 'prof-tags' }, u.region_name ? h('span', { class: 'tag-badge' }, u.region_name) : ''),
           h('div', { class: 'prof-stats' }, h('div', null, h('b', null, fmtNum(u.post_count)), h('span', null, '광고')), h('div', null, h('b', null, fmtDate(u.created_at)), h('span', null, '가입일'))));
@@ -305,8 +306,8 @@ export async function render({ params }) {
         titleEl,
         h('div', { class: 'd-author' },
           h('span', { class: 'meta' }, `${post.region_name || ''} · ${fmtDateTime(post.created_at)} (${timeAgo(post.created_at)})`),
-          h('button', { class: 'author-chip', 'aria-label': `${post.nickname} 프로필 보기`, onclick: () => showProfile(post.author_id) },
-            avatarFull(post.avatar, 48, avBg(post.author_id)), h('b', null, post.nickname))),
+          h('button', { class: `author-chip ${wide ? 'big' : ''}`, 'aria-label': `${post.nickname} 프로필 보기`, onclick: () => showProfile(post.author_id) },
+            avatarFull(post.avatar, wide ? 88 : 48, avBg(post.author_id)), h('b', null, post.nickname))),   // 웹(넓은 화면)은 글쓴이 아바타를 크게
         h('div', { class: 'post-actions' },
           h('span', { class: 'like-wrap' }, likeBtn),
           h('span', { class: 'stat-mini' }, icon('comment', 17), `댓글 ${fmtNum(post.comment_count)}`),

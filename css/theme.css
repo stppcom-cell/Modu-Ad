@@ -36,3 +36,11 @@
 .brand-sub, .brand small { font-family: var(--jua); font-weight: 400; }
 
 .page.home .me2-foot { margin: 22px 0 0; }
+
+/* 댓글 단 사람(아바타·이름)을 누르면 프로필이 열려요 / 글쓴이 아바타 크게 */
+.comment .c-av { border: 0; background: none; padding: 0; line-height: 0; cursor: pointer; flex: none; }
+.comment .c-nick { border: 0; background: none; padding: 0; font: inherit; font-weight: 800; color: inherit; cursor: pointer; }
+.comment .c-nick:hover { text-decoration: underline; }
+.author-chip.big { gap: 12px; padding: 6px 18px 6px 6px; border-radius: 26px; }
+.author-chip.big b { font-size: 18px; }
+.prof-sheet .prof-av { border-radius: 32px; }
