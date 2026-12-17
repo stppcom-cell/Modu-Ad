@@ -52,6 +52,7 @@ export async function updatePost(id, fields) {
   const { error } = await sb().from('posts').update(fields).eq('id', id);
   if (error) throw error;
 }
+export const setPostRegion = (id, region) => rpc('set_post_region', { p_post_id: id, p_region: region });   // 'ALL' = 전국 (내 글만, 서버가 확인)
 export const setPostImages = (id, paths) => rpc('set_post_images', { p_post_id: id, p_paths: paths });
 export const reorderImages = (id, paths) => rpc('reorder_post_images', { p_post_id: id, p_paths: paths });
 export const bumpPost = (id) => rpc('bump_post', { p_post_id: id });

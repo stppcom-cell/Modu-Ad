@@ -10,7 +10,9 @@ import { avBg, badgeText } from '../components/postCard.js';
 import { splitPost, joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT, CONTACT_MAX, CONTACT_HINT, CONTACT_LOCK_NOTE, telHref, contactEnabled } from '../lib/content.js';
 import { mapLinks } from '../lib/maplinks.js';
 import { friendlyError } from '../lib/errors.js';
-import { loadRegions } from '../lib/regions.js';
+import { loadRegions, getRegion, regionFull } from '../lib/regions.js';
+import { pickRegion } from '../components/regionPicker.js';
+import { linkify } from '../lib/linkify.js';
 import { back, go } from '../router.js';
 import { shareLink } from '../lib/share.js';
 
@@ -106,7 +108,7 @@ export async function render({ params }) {
           h('button', { class: 'c-av', 'aria-label': `${c.nickname} 프로필 보기`, onclick: () => showProfile(c.author_id) }, avatarFull(c.avatar, 52, avBg(c.author_id))),
           h('div', { class: 'c-body' },
             h('div', { class: 'c-name' }, h('button', { class: 'c-nick', onclick: () => showProfile(c.author_id) }, c.nickname), h('span', { class: 'muted small', style: { marginLeft: '6px', fontWeight: 400 } }, timeAgo(c.created_at))),
-            h('div', { class: 'c-text' }, c.content)),
+            h('div', { class: 'c-text' }, ...linkify(c.content))),
           (c.is_mine || isAdmin) ? h('button', { class: 'icon-btn', 'aria-label': '댓글 삭제', onclick: async () => {
             if (!(await confirmDialog('댓글을 삭제할까요?', { okText: '삭제', danger: true }))) return;
             try { await api.deleteComment(c.id); post.comment_count -= 1; loadComments(); } catch (e) { toast(friendlyError(e)); }
@@ -146,6 +148,21 @@ export async function render({ params }) {
       const contactIn = h('input', { class: 'input', maxlength: CONTACT_MAX, placeholder: '예: 010-1234-5678 / 카카오톡 ID', 'aria-label': '연락처' });
       titleIn.value = t0; ta.value = b0; placeIn.value = post.place_name || ''; contactIn.value = post.contact || '';
       const pm = photoManager((post.image_paths || []).map((path) => ({ path })), { max: 5, thumbOf: thumbUrl });   // 사진 추가·삭제·순서 변경
+      // 카테고리 · 노출 지역 (글쓰기 때 고른 항목을 전부 다시 바꿀 수 있어요)
+      const ed = { category: post.category || null, region: post.region_code || 'ALL' };
+      const optBox = h('div');
+      const regionText = () => (ed.region === 'ALL' ? '전국 (모든 지역에 노출)' : regionFull(ed.region));
+      function drawOpts() {
+        fill(optBox,
+          h('div', { class: 'block-title' }, '카테고리'),
+          h('div', { class: 'chips wrap' },
+            state.categories.map((c) => h('button', { class: `chip cat ${ed.category === c.id ? 'sel' : ''}`, onclick: () => { ed.category = ed.category === c.id ? null : c.id; drawOpts(); } }, c.name))),
+          h('button', { class: 'opt-row', onclick: async () => {
+            const r = await pickRegion({ value: ed.region === 'ALL' ? null : ed.region, minLevel: 1, title: '노출 지역 (시·구·동 어디든 선택)', allowNationwide: true });
+            if (r) { ed.region = r; drawOpts(); }
+          } }, icon('target', 20), h('span', null, '노출 지역'), h('span', { class: 'val' }, regionText())));
+      }
+      drawOpts();
       const save = h('button', { class: 'btn primary block', onclick: async () => {
         const title = titleIn.value.trim();
         if (!title) return toast('제목을 입력해 주세요');
@@ -154,9 +171,20 @@ export async function render({ params }) {
         const contact = contactIn.value.trim() || null;
         save.disabled = true;
         try {
-          if (content !== post.content || place !== (post.place_name || null) || contact !== (post.contact || null)) {
-            await api.updatePost(post.id, { content, place_name: place, contact });
-            post.content = content; post.place_name = place; post.contact = contact; post.has_contact = !!contact;
+          const patch = {};
+          if (content !== post.content) patch.content = content;
+          if (place !== (post.place_name || null)) patch.place_name = place;
+          if (contact !== (post.contact || null)) patch.contact = contact;
+          if (ed.category !== (post.category || null)) patch.category = ed.category;
+          if (Object.keys(patch).length) {   // 바뀐 칸만 보내요
+            await api.updatePost(post.id, patch);
+            Object.assign(post, patch);
+            post.has_contact = !!post.contact;
+          }
+          if (ed.region !== (post.region_code || 'ALL')) {
+            await api.setPostRegion(post.id, ed.region);
+            post.region_code = ed.region === 'ALL' ? null : ed.region;
+            post.region_name = ed.region === 'ALL' ? null : (getRegion(ed.region)?.name || null);
           }
           const cur = pm.items();
           const oldPaths = post.image_paths || [];
@@ -173,7 +201,7 @@ export async function render({ params }) {
             pm.revoke();
             drawStrip();
           }
-          drawContent(); drawPlace(); drawContact(); ctl.close(); toast('수정했어요');
+          drawContent(); drawPlace(); drawContact(); drawMeta(); ctl.close(); toast('수정했어요');
         } catch (e) { toast(friendlyError(e)); save.disabled = false; save.textContent = '저장'; }
       } }, '저장');
       const ctl = openSheet(h('div', { class: 'sheet-body' },
@@ -182,6 +210,7 @@ export async function render({ params }) {
         h('div', { class: 'block-title' }, '위치 (정확한 지명이나 주소)'), placeIn, h('p', { class: 'hint place-hint' }, PLACE_HINT),
         h('div', null, h('div', { class: 'block-title' }, '전화번호 / 연락처 (선택)'),
           contactEnabled() || post.contact ? h('div', null, contactIn, h('p', { class: 'hint place-hint' }, CONTACT_HINT)) : h('div', { class: 'contact-lock' }, CONTACT_LOCK_NOTE)),
+        optBox,
         h('div', { class: 'block-title' }, '사진 (추가·삭제·순서 변경)'), pm.el,
         h('div', { style: { height: '10px' } }), save), { title: '글 수정' });
     }
@@ -193,13 +222,21 @@ export async function render({ params }) {
       } }, label)));
     }
 
+    // 카테고리 배지 · 지역/날짜 줄 (글 수정에서 바뀌면 다시 그려요)
+    const tagRow = h('div', { class: 'tag-row' });
+    const metaEl = h('span', { class: 'meta' });
+    function drawMeta() {
+      fill(tagRow, post.category ? h('span', { class: 'tag-badge' }, categoryById(post.category)?.name || '') : '');
+      metaEl.textContent = `${post.region_name || '전국'} · ${fmtDateTime(post.created_at)} (${timeAgo(post.created_at)})`;
+    }
+    drawMeta();
     const titleEl = h('h1', { class: 'd-title' });
     const contentEl = h('p', { class: 'content' });
     let bodyWrap;
     function drawContent() {
       const { title, body } = splitPost(post.content);
-      titleEl.textContent = title;
-      contentEl.textContent = body;
+      fill(titleEl, ...linkify(title));
+      fill(contentEl, ...linkify(body));
       bodyWrap?.classList.toggle('hidden', !body && !post.is_mine);
     }
     drawContent();
@@ -251,7 +288,7 @@ export async function render({ params }) {
       const href = post.contact ? telHref(post.contact) : null;
       fill(contactEl, h('div', { class: 'place-card' }, h('div', { class: 'pc-label' }, '연락처'),
         post.contact
-          ? (href ? h('a', { class: 'contact-val', href }, post.contact) : h('span', { class: 'contact-val' }, post.contact))
+          ? (href ? h('a', { class: 'contact-val', href }, post.contact) : h('span', { class: 'contact-val' }, ...linkify(post.contact)))
           : h('button', { class: 'contact-login', onclick: () => go('/login') }, '🔒 로그인하면 연락처를 볼 수 있어요')));
     }
     drawContact();
@@ -302,10 +339,10 @@ export async function render({ params }) {
       add(sheetEl,
         strip,
         h('div', { class: 'd-info' },   // PC: 오른쪽 칸 (사진은 왼쪽 칸)
-        h('div', { class: 'tag-row' }, post.category ? h('span', { class: 'tag-badge' }, categoryById(post.category)?.name || '') : ''),
+        tagRow,
         titleEl,
         h('div', { class: 'd-author' },
-          h('span', { class: 'meta' }, `${post.region_name || '전국'} · ${fmtDateTime(post.created_at)} (${timeAgo(post.created_at)})`),
+          metaEl,
           h('button', { class: `author-chip ${wide ? 'big' : ''}`, 'aria-label': `${post.nickname} 프로필 보기`, onclick: () => showProfile(post.author_id) },
             avatarFull(post.avatar, wide ? 88 : 48, avBg(post.author_id)), h('b', null, post.nickname))),   // 웹(넓은 화면)은 글쓴이 아바타를 크게
         h('div', { class: 'post-actions' },

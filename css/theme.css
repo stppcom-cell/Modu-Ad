@@ -32,6 +32,11 @@
 .ref-nudge .rn-x { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; background: none; color: #6b7f93; font-size: 15px; cursor: pointer; }
 @media (min-width: 768px) { .ref-nudge { margin: 12px 20px 0; } }
 
+/* 글·댓글 속 자동 링크 */
+.auto-link { color: #0b66c3; text-decoration: underline; word-break: break-all; }
+.auto-link:hover { color: #084b92; }
+.contact-val .auto-link { color: inherit; }
+
 /* 관리자: 인기 검색어 삭제 ✕ */
 .srow-wrap { display: flex; align-items: center; gap: 4px; }
 .srow-wrap .srow { flex: 1; min-width: 0; }
