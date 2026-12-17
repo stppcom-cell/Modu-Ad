@@ -30,7 +30,7 @@ async function load() {
   const usersPane = h('div');
   const userList = h('div');
   const q = h('input', { class: 'input', placeholder: '닉네임 · 실명 · 이메일로 검색', maxlength: 40, 'aria-label': '회원 검색' });
-  const SORTS = [['seen', '최근 방문순'], ['joined', '가입 최신순'], ['joined_old', '가입 오래된순'], ['post', '최신 글 쓴순'], ['posts', '글 많은 순'], ['points', '포인트 많은 순']];
+  const SORTS = [['seen', '최근 방문순'], ['joined', '가입 최신순'], ['joined_old', '가입 오래된순'], ['post', '최신 글 쓴순'], ['posts', '글 많은 순'], ['likes', '좋아요 많이 누른 순'], ['points', '포인트 많은 순']];
   const sortSel = h('select', { class: 'input adm-sort', 'aria-label': '정렬' }, SORTS.map(([v, l]) => h('option', { value: v }, l)));
   const countEl = h('span', { class: 'muted small' });
   const moreBtn = h('button', { class: 'btn ghost block hidden', onclick: () => drawUsers(true) }, '더 보기');
@@ -68,6 +68,7 @@ async function load() {
             stat('최종 방문', u.last_seen_at ? when(u.last_seen_at) : '기록 없음', u.last_seen_at ? timeAgo(u.last_seen_at) : ''),
             stat('최근 글', u.last_post_at ? ymd(u.last_post_at) : '없음', u.last_post_at ? timeAgo(u.last_post_at) : ''),
             stat('글 / 댓글', `${num(u.post_count)} / ${num(u.comment_count)}`),
+            stat('좋아요 누른 수', `${num(u.like_count)}개`),
             stat('연속 출석', `${num(u.login_streak)}일`, u.last_login_bonus ? `마지막 ${u.last_login_bonus}` : ''),
             stat('신고 받음', `${num(u.reported_count)}건`),
             h('div', { class: 'adm-stat' }, h('small', null, '보유 포인트'), pts)),

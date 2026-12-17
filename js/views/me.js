@@ -82,7 +82,7 @@ export async function render({ query } = {}) {
       row('lock', '개인정보처리방침', { href: 'privacy.html' }),
       row('doc', '이용약관', { href: 'terms.html' }),
       row('info', '계정 삭제 안내', { href: 'delete-account.html' }),
-      row('exit', '회원 탈퇴', { onclick: withdraw, danger: true })),
+      row('exit', '계정 삭제 (회원 탈퇴)', { onclick: withdraw, danger: true })),
     h('div', { class: 'me2-foot' },
       h('div', { class: 'brand-line' }, h('i'), h('b', null, '참말로유'), h('em', null, '|'), h('span', null, '누구나 무료광고'), h('i'))),
     hillsDecor(),
