@@ -8,7 +8,7 @@ import { photoManager } from '../components/photoManager.js';
 import { avatarFull } from '../components/avatarView.js';
 import { avBg, badgeText } from '../components/postCard.js';
 import { splitPost, joinPost, TITLE_MAX, BODY_MAX, PLACE_HINT, CONTACT_MAX, CONTACT_HINT, CONTACT_LOCK_NOTE, telHref, contactEnabled } from '../lib/content.js';
-import { mapLinks } from '../lib/maplinks.js';
+import { openMapChooser } from '../lib/maplinks.js';
 import { friendlyError } from '../lib/errors.js';
 import { loadRegions, getRegion, regionFull } from '../lib/regions.js';
 import { pickRegion } from '../components/regionPicker.js';
@@ -299,7 +299,7 @@ export async function render({ params }) {
       placeEl.classList.remove('hidden');
       fill(placeEl, h('div', { class: 'place-card' }, h('div', { class: 'pc-label' }, '위치'),
         h('button', { class: 'place-row', onclick: () => {
-          openSheet(mapLinks(post.place_name), { title: '지도로 보기' });
+          openMapChooser(post.place_name);
         } }, h('span', { class: 'pn' }, '📍 ', post.place_name), h('span', { class: 'go' }, '지도 보기 ›'))));
     }
     drawPlace();

@@ -131,6 +131,7 @@ export async function referralCount() {
 export const adminStats = () => rpc('admin_stats');
 export const adminReports = () => rpc('admin_list_reports', { p_limit: 50 });
 export const adminSetStatus = (id, status) => rpc('admin_set_post_status', { p_post_id: id, p_status: status });
+export const adminMembers = (q, sort, offset) => rpc('admin_list_members', { p_query: q || null, p_sort: sort || 'seen', p_limit: 30, p_offset: offset || 0 });   // 관리자 회원관리 목록(서버가 관리자인지 확인)
 export const adminUsers = (q) => rpc('admin_list_users', { p_query: q || null, p_limit: 30 });
 export const adminGrant = (userId, delta, memo) => rpc('admin_grant_points', { p_user: userId, p_delta: delta, p_memo: memo || null });
 export const adminHandled = (id) => rpc('admin_mark_report_handled', { p_report_id: id });
