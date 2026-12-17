@@ -3,11 +3,12 @@ import { h, add, fill, openSheet, clear } from '../lib/dom.js';
 import { loadRegions, regionChildren, getRegion, regionFull } from '../lib/regions.js';
 
 /**
- * @param {{value?: string, minLevel?: 1|2|3, title?: string, allowAll?: boolean}} opts
+ * @param {{value?: string, minLevel?: 1|2|3, title?: string, allowAll?: boolean, allowNationwide?: boolean}} opts
+ *  allowNationwide: 글쓰기에서 "전국(모든 지역에 노출)" 버튼을 보여 줘요 → 'ALL' 을 돌려줘요
  *  minLevel: 2 = 구/군까지 선택해야 확인 가능, 1 = 시/도만 골라도 됨(필터용)
  * @returns Promise<string|null|undefined> 선택한 지역 코드 (null = 전체/내 지역 해제, undefined = 취소)
  */
-export async function pickRegion({ value, minLevel = 2, title = '지역 선택', allowAll = false } = {}) {
+export async function pickRegion({ value, minLevel = 2, title = '지역 선택', allowAll = false, allowNationwide = false } = {}) {
   await loadRegions();
   return new Promise((resolve) => {
     const cur = getRegion(value);
@@ -46,6 +47,7 @@ export async function pickRegion({ value, minLevel = 2, title = '지역 선택',
       cols, summary,
       h('div', { class: 'col', style: { gap: '8px' } },
         okBtn,
+        allowNationwide ? h('button', { class: 'btn ghost block', onclick: () => { result = 'ALL'; ctl.close(); } }, '🇰🇷 전국 (모든 지역에 노출)') : '',
         allowAll ? h('button', { class: 'btn ghost block', onclick: () => { result = null; ctl.close(); } }, '내 지역 기준으로 보기') : '',
         allowAll ? h('button', { class: 'btn ghost block', onclick: () => { result = ''; ctl.close(); } }, '전국 전체 보기') : ''));
     const ctl = openSheet(body, { title, onClose: () => resolve(result) });

@@ -18,7 +18,7 @@ export function miniCard(p) {
       h('span', { class: 'tag' }, badgeOf(p))),
     h('div', { class: 'mb' },
       h('div', { class: 't' }, titleOf(p)),
-      h('div', { class: 'm' }, `${p.region_name || ''} · ${timeAgo(p.sort_at)}`),
+      h('div', { class: 'm' }, `${p.region_name || '전국'} · ${timeAgo(p.sort_at)}`),
       h('div', { class: 's' }, h('span', null, icon('eye', 13), fmtNum(p.view_count)), h('span', null, icon('heart', 13), fmtNum(p.like_count)))));
 }
 
@@ -83,7 +83,7 @@ export function discoverCard(p) {
     h('div', { class: 'hsec-head' }, h('h3', null, '⭐ 오늘의 광고')),
     h('div', { class: 'disc-in', onclick: () => go(`/post/${p.id}`) },
       h('div', { class: 'disc-ph' }, photo ? photoImg(photo, { thumb: true }) : catEmoji(p.category), h('span', { class: 'tag' }, '오늘의 추천')),
-      h('div', { class: 'disc-tx' }, h('b', null, titleOf(p)), h('small', null, p.region_name || ''),
+      h('div', { class: 'disc-tx' }, h('b', null, titleOf(p)), h('small', null, p.region_name || '전국'),
         h('button', { class: 'btn outline small', onclick: (e) => { e.stopPropagation(); go(`/post/${p.id}`); } }, '자세히 보기 ›'))));
 }
 

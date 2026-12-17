@@ -305,7 +305,7 @@ export async function render({ params }) {
         h('div', { class: 'tag-row' }, post.category ? h('span', { class: 'tag-badge' }, categoryById(post.category)?.name || '') : ''),
         titleEl,
         h('div', { class: 'd-author' },
-          h('span', { class: 'meta' }, `${post.region_name || ''} · ${fmtDateTime(post.created_at)} (${timeAgo(post.created_at)})`),
+          h('span', { class: 'meta' }, `${post.region_name || '전국'} · ${fmtDateTime(post.created_at)} (${timeAgo(post.created_at)})`),
           h('button', { class: `author-chip ${wide ? 'big' : ''}`, 'aria-label': `${post.nickname} 프로필 보기`, onclick: () => showProfile(post.author_id) },
             avatarFull(post.avatar, wide ? 88 : 48, avBg(post.author_id)), h('b', null, post.nickname))),   // 웹(넓은 화면)은 글쓴이 아바타를 크게
         h('div', { class: 'post-actions' },
