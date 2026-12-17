@@ -37,13 +37,11 @@ function openMyPosts() {
   }).catch((e) => fill(body, h('p', { class: 'muted small', style: { padding: '18px 4px' } }, friendlyError(e))));
 }
 
-/** 톱니바퀴: 알림 설정 / 로그아웃 */
-function openSettings() {
-  const body = h('div', { class: 'sheet-body' },
-    h('div', { class: 'menu card flat' },
-      h('button', { onclick: () => { ctl.close(); editProfile(); } }, '알림 설정 (프로필 수정에서 바꿔요)', icon('chevronRight', 18)),
-      h('button', { onclick: async () => { ctl.close(); await signOut(); go('/login', { replace: true }); } }, '로그아웃')));
-  const ctl = openSheet(body, { title: '설정' });
+/** 로그아웃: 확인 후 로그아웃하고 둘러보기(홈)로 가요. 홈은 로그인 없이 볼 수 있어서 가입 화면으로 쫓겨나지 않아요 */
+async function logout() {
+  if (!(await confirmDialog('로그아웃 할까요?', { okText: '로그아웃' }))) return;
+  try { await signOut(); } catch (e) { toast(friendlyError(e)); return; }
+  go('/home', { replace: true });
 }
 
 export async function render({ query } = {}) {
@@ -61,8 +59,7 @@ export async function render({ query } = {}) {
   const root = h('main', { class: 'page me2' },
     skyDecor(),
     h('div', { class: 'me2-top' },
-      h('button', { class: 'me2-round', 'aria-label': '뒤로', onclick: () => go('/home') }, icon('back', 22)),
-      h('button', { class: 'me2-round', 'aria-label': '설정', onclick: openSettings }, menuIcon('gear', 24))),
+      h('button', { class: 'me2-round', 'aria-label': '뒤로', onclick: () => go('/home') }, icon('back', 22))),
     h('div', { class: 'me2-profile' },
       h('div', { class: 'me2-av' },
         h('div', { class: 'me2-frame' }, avatarFull(p.avatar, 150, 'transparent')),
@@ -81,6 +78,8 @@ export async function render({ query } = {}) {
       tile('userEdit', '프로필 수정', editProfile),
       p.is_admin ? tile('shield', '관리자 페이지', null, 'admin/index.html') : ''),
     h('div', { class: 'me2-list' },
+      row('bell', '알림 설정', { onclick: editProfile }),
+      row('logout', '로그아웃', { onclick: logout }),
       row('lock', '개인정보처리방침', { href: 'privacy.html' }),
       row('doc', '이용약관', { href: 'terms.html' }),
       row('info', '계정 삭제 안내', { href: 'delete-account.html' }),

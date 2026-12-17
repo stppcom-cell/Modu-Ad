@@ -4,7 +4,7 @@ import { state } from './state.js';
 import { initSupabase, sb } from './lib/supabase.js';
 import { loadBasics } from './services/api.js';
 import { loadMyProfile, setupNativeDeepLinks } from './services/auth.js';
-import { route, startRouter, render as rerender } from './router.js';
+import { route, startRouter, render as rerender, go, currentPath } from './router.js';
 import { toast } from './lib/dom.js';
 import { friendlyError } from './lib/errors.js';
 import { signOut } from './services/auth.js';
@@ -106,7 +106,11 @@ async function boot() {
       await rerender();
     } else if (event === 'SIGNED_OUT') {
       state.profile = null;
-      await rerender();
+      state.homeCache = null;
+      // 로그아웃하면 로그인(가입) 화면으로 쫓아내지 않고 둘러보기(홈)로 가요. 홈과 글 보기는 로그인 없이 볼 수 있어요
+      const path = currentPath().split('?')[0];
+      if (path === '/login' || path === '/home' || path.startsWith('/post/')) await rerender();
+      else go('/home', { replace: true });
     }
   });
 

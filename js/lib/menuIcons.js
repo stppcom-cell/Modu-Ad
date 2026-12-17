@@ -44,6 +44,13 @@ const ART = {
   // 나가기 (회원 탈퇴)
   exit: `<path d="M26 8H12a4 4 0 0 0-4 4v40a4 4 0 0 0 4 4h14" fill="none" stroke="#f25c6a" stroke-width="4.5" ${W}/>
     <path d="M24 32h34M46 20l12 12-12 12M24 32l8-8M24 32l8 8" fill="none" stroke="#f25c6a" stroke-width="4.5" ${W}/>`,
+  // 문 + 나가는 화살표 (로그아웃)
+  logout: `<rect x="9" y="8" width="29" height="48" rx="5" fill="#8ec5ff" stroke="${S}" stroke-width="3"/>
+    <circle cx="30" cy="33" r="2.8" fill="${S}"/>
+    <path d="M36 32h21M48 22l10 10-10 10" fill="none" stroke="#ff7a45" stroke-width="5" ${W}/>`,
+  // 종 (알림 설정)
+  bell: `<path d="M32 6c-10 0-16 7-16 17v10l-6 9h44l-6-9V23c0-10-6-17-16-17z" fill="#ffd45a" stroke="${S}" stroke-width="3" ${W}/>
+    <path d="M25 50a7 7 0 0 0 14 0z" fill="#ff9f3d" stroke="${S}" stroke-width="3" ${W}/><circle cx="32" cy="6" r="3" fill="${S}"/>`,
   // 광고 모음 (내 광고)
   megaphone: `<path d="M10 25h10l24-12v38L20 39H10z" fill="#ffb347" stroke="${S}" stroke-width="3" ${W}/>
     <path d="M20 39l4 14h8l-3-12" fill="#ff8a3d" stroke="${S}" stroke-width="3" ${W}/>
