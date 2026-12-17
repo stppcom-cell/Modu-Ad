@@ -42,12 +42,22 @@ export function topCard(title, rows, emptyText) {
   return h('section', { class: 'hcard' }, h('h4', null, title), ...list);
 }
 
-/** 인기 검색어: 누르면 그 말로 검색 */
-export function searchCard(terms, onPick) {
-  const body = terms.length
-    ? terms.map((t, i) => h('button', { class: 'srow', onclick: () => onPick(t) }, h('b', { class: 'rk' }, String(i + 1)), h('span', null, t)))
-    : [h('p', { class: 'hempty' }, '검색이 쌓이면 인기 검색어가 여기에 나와요.')];
-  return h('section', { class: 'hcard' }, h('h4', null, '🏆 인기 검색어'), ...body);
+/** 인기 검색어: 누르면 그 말로 검색. 관리자에게만 줄마다 ✕ 삭제 버튼이 보여요 (onDelete 를 넘길 때) */
+export function searchCard(terms, onPick, onDelete) {
+  const section = h('section', { class: 'hcard' }, h('h4', null, '🏆 인기 검색어'));
+  const empty = h('p', { class: 'hempty' }, '검색이 쌓이면 인기 검색어가 여기에 나와요.');
+  if (!terms.length) { section.append(empty); return section; }
+  terms.forEach((t, i) => {
+    const pick = h('button', { class: 'srow', onclick: () => onPick(t) }, h('b', { class: 'rk' }, String(i + 1)), h('span', null, t));
+    if (!onDelete) { section.append(pick); return; }
+    const row = h('div', { class: 'srow-wrap' }, pick,
+      h('button', { class: 'srow-del', 'aria-label': `${t} 삭제`, title: '인기 검색어에서 삭제', onclick: async (e) => {
+        e.stopPropagation();
+        if (await onDelete(t)) { row.remove(); if (!section.querySelector('.srow-wrap')) section.append(empty); }
+      } }, '✕'));
+    section.append(row);
+  });
+  return section;
 }
 
 // 직접 그린 간단한 동네 지도 그림 (외부 이미지 없이 → 저작권·데이터 걱정 없음)

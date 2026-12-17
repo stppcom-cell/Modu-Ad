@@ -2,9 +2,9 @@
 //   [광고 5개] 할인이벤트 TOP5 → [5개] 인기 검색어 → [5개] 지금 가장 핫한 광고 → [5개] 내 주변 광고 → [5개] 오늘의 광고 → [5개] 인기 광고 TOP5
 //   (광고가 모자라면 남은 섹션은 맨 끝에 이어서 나와요)
 // 블록 모양은 components/homeBlocks.js, 서버 호출은 services/api.js
-import { h, add, fill, icon, debounce, clear, svgEl, fmtNum } from '../lib/dom.js';
+import { h, add, fill, icon, debounce, clear, svgEl, fmtNum, toast, confirmDialog } from '../lib/dom.js';
 import { state, on } from '../state.js';
-import { getFeed, getHomeSections, logSearch, getNotifications } from '../services/api.js';
+import { getFeed, getHomeSections, logSearch, getNotifications, adminDeleteSearchTerm } from '../services/api.js';
 import { showProfileBonusPopup } from '../components/profileBonusPopup.js';
 import { postCard } from '../components/postCard.js';
 import { tabbar } from '../components/tabbar.js';
@@ -17,6 +17,7 @@ import { appLogo } from '../lib/brand.js';
 import { miniCard, sectionHead, topCard, searchCard, nearbyCard, discoverCard, catEmoji } from '../components/homeBlocks.js';
 import { avatarFull } from '../components/avatarView.js';
 import { hillsDecor } from '../components/meDecor.js';
+import { referralNudge } from '../components/referralNudge.js';
 
 // 새로 올라온 광고 몇 개마다 섹션을 하나씩 끼워 넣을지
 const ADS_PER_SECTION = 5;
@@ -135,12 +136,19 @@ export async function render({ query } = {}) {
   // ----- 홈 섹션 (서버 1번 호출) -----
   function pickNearby(code) { f.region = code; drawHead(); reload(); toFeed(); }
 
+  // 관리자: 인기 검색어 삭제 (지우면 같은 검색어가 다시 올라오지 않게 서버가 막아 둬요)
+  async function deleteTerm(t) {
+    if (!(await confirmDialog(`인기 검색어 "${t}" 를 삭제할까요?\n(같은 검색어는 앞으로도 인기 검색어에 나오지 않아요)`, { okText: '삭제', danger: true }))) return false;
+    try { await adminDeleteSearchTerm(t); toast('삭제했어요'); return true; }
+    catch (e) { toast(friendlyError(e)); return false; }
+  }
+
   async function loadSections() {
     let d;
     try { d = await getHomeSections(); } catch { drawFeed(); return; }   // 실패해도 광고 목록은 정상 동작
     if (!d) return;
     sec.event = topCard('🏷️ 할인이벤트 TOP 5', d.top_event || [], '할인이벤트 광고를 올려 보세요!');
-    sec.search = searchCard(d.searches || [], pickTerm);
+    sec.search = searchCard(d.searches || [], pickTerm, state.profile?.is_admin ? deleteTerm : null);   // ✕ 버튼은 관리자에게만 (실제 권한은 서버가 확인)
     if (d.hot?.length) sec.hot = h('section', { class: 'hpanel' }, sectionHead('🔥 지금 가장 핫한 광고'), h('div', { class: 'hrow' }, ...d.hot.map(miniCard)));
     sec.near = nearbyCard(d.nearby, { onShow: pickNearby, onLogin: () => go('/login') });
     if (d.discover) sec.discover = discoverCard(d.discover);
@@ -182,6 +190,7 @@ export async function render({ query } = {}) {
       h('div', { class: 'searchbar' }, h('span', { class: 's-icon' }, icon('search', 18)), search),
       h('button', { class: 'btn primary top-cta', onclick: () => go('/compose') }, icon('plus', 18), '광고 등록하기')),
     banner, ctaBar,
+    referralNudge(),   // 등록 버튼 바로 아래: 친구 추천 혜택 (가끔만 나와요)
     attend ? h('div', { class: 'mid-attend' }, attend.el) : '',
     catChips,
     feedAnchor,

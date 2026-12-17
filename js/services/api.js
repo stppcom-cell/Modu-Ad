@@ -59,6 +59,12 @@ export async function deletePost(id) {
   const { error } = await sb().from('posts').delete().eq('id', id);
   if (error) throw error;
 }
+/** 내가 올린 광고 개수 (숫자만 가져와서 가벼워요) */
+export async function myPostCount() {
+  const { count, error } = await sb().from('posts').select('id', { count: 'exact', head: true }).eq('author_id', state.profile.id);
+  if (error) throw error;
+  return count || 0;
+}
 export async function listMyPosts() {
   const { data, error } = await sb().from('posts')
     .select('id,content,status,image_paths,like_count,comment_count,view_count,created_at')
@@ -126,6 +132,7 @@ export const adminSetStatus = (id, status) => rpc('admin_set_post_status', { p_p
 export const adminUsers = (q) => rpc('admin_list_users', { p_query: q || null, p_limit: 30 });
 export const adminGrant = (userId, delta, memo) => rpc('admin_grant_points', { p_user: userId, p_delta: delta, p_memo: memo || null });
 export const adminHandled = (id) => rpc('admin_mark_report_handled', { p_report_id: id });
+export const adminDeleteSearchTerm = (term) => rpc('admin_delete_search_term', { p_term: term });   // 인기 검색어 삭제(서버가 관리자인지 확인)
 
 // ----- 홈 화면 섹션 (1번 호출로 전부) / 인기 검색어 기록 -----
 export const getHomeSections = () => rpc('get_home_sections');

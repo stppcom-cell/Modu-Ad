@@ -15,7 +15,28 @@
 .page.home .mid-attend .card, .page.home .attend-card, .page.home .hpanel { background: #ffffffF0; border: 1px solid #d6edf8; border-radius: 24px; box-shadow: 0 4px 16px rgba(40, 130, 190, .1); }
 .page.home .cchip { border-color: #cfe8f5; background: #ffffffE8; box-shadow: 0 2px 8px rgba(40, 130, 190, .08); }
 .page.home .cchip.sel { background: var(--primary); border-color: var(--primary); color: #fff; }
-.page.home .home-cta { box-shadow: 0 6px 16px rgba(255, 122, 0, .25); }
+.page.home .home-cta { box-shadow: 0 6px 16px rgba(20, 150, 170, .28); }
+
+/* "무료 광고 등록하기" 계열 버튼은 모두 홈 컨셉(하늘색 → 초록) 으로 */
+.page.home .hb-btns .btn.primary, .page.home .top-cta, .page.home .side-promo .btn.primary {
+  background: linear-gradient(90deg, #1ea7e1, #22b573); border-color: transparent; color: #fff; box-shadow: 0 5px 14px rgba(20, 150, 170, .25); text-shadow: 0 1px 2px rgba(0, 70, 80, .22);
+}
+.page.home .hb-btns .btn.primary:hover, .page.home .top-cta:hover, .page.home .side-promo .btn.primary:hover { filter: brightness(1.05); }
+
+/* 친구 추천 혜택 카드 (등록 버튼 아래, 가끔만) — 비어 있으면 자리도 차지하지 않아요 */
+.ref-nudge-slot:empty { display: none; }
+.ref-nudge { position: relative; margin: 10px 16px 0; padding: 14px 40px 14px 16px; border-radius: 18px; background: #ffffffF2; border: 1px solid #bfe9d6; box-shadow: 0 4px 14px rgba(30, 160, 140, .14); }
+.ref-nudge .rn-t { display: block; color: #0f6a52; font-size: 15px; }
+.ref-nudge .rn-d { margin: 4px 0 10px; color: #3d5a7a; font-size: 13px; line-height: 1.45; }
+.ref-nudge .rn-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 800; color: #fff; background: linear-gradient(90deg, #1ea7e1, #22b573); cursor: pointer; }
+.ref-nudge .rn-x { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; background: none; color: #6b7f93; font-size: 15px; cursor: pointer; }
+@media (min-width: 768px) { .ref-nudge { margin: 12px 20px 0; } }
+
+/* 관리자: 인기 검색어 삭제 ✕ */
+.srow-wrap { display: flex; align-items: center; gap: 4px; }
+.srow-wrap .srow { flex: 1; min-width: 0; }
+.srow-del { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: #fdecec; color: #c0392b; font-size: 13px; cursor: pointer; }
+
 .page.home .hsec-head h3 { color: #17325f; }
 
 /* 아래 초록 언덕 */
