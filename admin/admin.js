@@ -63,6 +63,7 @@ async function load() {
     if (!more) { offset = 0; userList.replaceChildren(h('p', { class: 'adm-note' }, '불러오는 중…')); }
     try {
       const rows = await api.adminMembers(q.value.trim(), sortSel.value, offset);
+      const noAvatarCol = rows.length > 0 && !('avatar' in rows[0]);   // SQL 을 아직 안 돌렸을 때 알려줘요
       const cards = rows.map((u) => {
         const amt = h('input', { type: 'number', inputmode: 'numeric', placeholder: '포인트 (빼려면 -100)', 'aria-label': '지급 포인트' });
         const pts = h('b', null, `${num(u.points)}P`);
@@ -94,7 +95,7 @@ async function load() {
                 try { const now = await api.adminGrant(u.id, v); pts.textContent = `${num(now)}P`; amt.value = ''; toast('완료'); } catch { toast('실패했어요 (한도 ±1,000,000, 잔액 부족 확인)'); }
               } }, '지급', ico('go')))));
       });
-      if (!more) userList.replaceChildren();
+      if (!more) userList.replaceChildren(...(noAvatarCol ? [h('p', { class: 'adm-note' }, '아바타를 보려면 Supabase 에서 035 SQL 을 실행해 주세요. (033 → 034 → 035 순서)')] : []));
       userList.querySelectorAll('p.adm-note').forEach((n) => n.remove());
       if (!cards.length && !more) userList.append(h('p', { class: 'adm-note' }, '회원이 없어요.'));
       userList.append(...cards);
