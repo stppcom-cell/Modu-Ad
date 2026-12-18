@@ -18,7 +18,7 @@ import { miniCard, sectionHead, topCard, searchCard, nearbyCard, discoverCard, c
 import { avatarFull } from '../components/avatarView.js';
 import { hillsDecor } from '../components/meDecor.js';
 import { referralNudge } from '../components/referralNudge.js';
-import { maybeShowReferralPopup, showGiftPopup } from '../components/referralPopup.js';
+import { maybeShowReferralPopup, showGiftPopup, recordAppVisit } from '../components/referralPopup.js';
 
 // 새로 올라온 광고 몇 개마다 섹션을 하나씩 끼워 넣을지
 const ADS_PER_SECTION = 5;
@@ -160,6 +160,7 @@ export async function render({ query } = {}) {
   drawHead();
   reload();
   loadSections();
+  recordAppVisit();   // 앱 방문 날짜 기록 (하루 1번만 셈)
   // 팝업은 한 번에 하나만: ① 도착한 추천 선물 → ② 가입 직후 프로필 보너스 → ③ 가끔 친구 추천 안내
   const gifts = state.profile?.pending_gifts;
   if (gifts?.length) setTimeout(() => showGiftPopup(gifts), 500);

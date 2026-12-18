@@ -1,5 +1,6 @@
 // 친구 추천 팝업 2종
-//  ① maybeShowReferralPopup: 앱을 켜고 홈에 들어왔을 때 "가끔" (3일에 1번 이내, 열 때 50% 확률) 뜨는 안내
+//  ① maybeShowReferralPopup: 홈에 들어왔을 때 뜨는 안내. 조건: 마지막 노출로부터 7일 경과 + 앱 방문 3일 이상(날짜당 1번으로 셈) → 1번
+//     (가입 축하 팝업도 "마지막 노출"로 쳐요)
 //     "친구 추천하면 포인트 + (팝업 본 뒤 24시간 안에 가입하면) 아바타 파츠 선물!"  (몇 번 보여 줬는지는 이 기기에만 기억해요 → 서버 비용 0)
 //  ② showGiftPopup: 친구 추천이 성사돼서 서버가 실제로 지급한 아바타 파츠를 알려 주는 "선물 도착" 팝업
 import { h, fmtNum } from '../lib/dom.js';
@@ -10,8 +11,8 @@ import { avatarFull } from './avatarView.js';
 import { ackGifts, getNextGift } from '../services/api.js';
 
 const DAY = 24 * 3600 * 1000;
-const GAP = 3 * DAY;       // 이 기간 안에는 다시 안 띄워요
-const CHANCE = 0.5;        // 홈에 들어올 때마다 뜰 확률
+const GAP = 7 * DAY;       // 마지막으로 보여 준 뒤 이 기간(7일)이 지나야 다시 떠요
+const MIN_VISITS = 3;      // 그리고 앱을 3일(날짜 기준, 하루 1번만 셈) 이상 열어야 해요
 const SLOT_NAME = { hair: '머리', eyes: '눈', mouth: '입', top: '상의', bottom: '하의', shoes: '신발', head: '모자', face: '안경', neck: '목', hand: '손', back: '등' };
 
 let decided = false;   // 앱을 켠 뒤 "뜰지 말지"는 한 번만 정해요 (홈을 오가도 반복 안 됨)
@@ -25,15 +26,44 @@ function openOverlay(card, label) {
   overlay.querySelector('.btn.primary')?.focus();
 }
 
+// 이 기기에만 기억해요 (서버 비용 0): 마지막 노출 시각 + 그 뒤 앱을 연 날짜 목록
+const keyLast = (id) => `refpopup:${id}`;
+const keyDays = (id) => `refvisits:${id}`;
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function readDays(id) {
+  try { const v = JSON.parse(localStorage.getItem(keyDays(id)) || '[]'); return Array.isArray(v) ? v.slice(-10) : []; } catch { return []; }
+}
+
+/** 앱을 연 날을 기록해요 (같은 날 여러 번 열어도 1번). 홈에 들어올 때마다 불러 주세요 */
+export function recordAppVisit() {
+  const id = state.profile?.id;
+  if (!id) return;
+  const days = readDays(id);
+  const t = today();
+  if (days.includes(t)) return;
+  days.push(t);
+  try { localStorage.setItem(keyDays(id), JSON.stringify(days.slice(-10))); } catch { /* 저장이 막힌 기기면 무시 */ }
+}
+
+/** "방금 보여 줬다"고 기록 (마지막 노출 시각 = 지금, 방문 횟수는 0부터 다시) */
+export function markReferralShown() {
+  const id = state.profile?.id;
+  if (!id) return;
+  try {
+    localStorage.setItem(keyLast(id), String(Date.now()));
+    localStorage.setItem(keyDays(id), '[]');
+  } catch { /* 무시 */ }
+}
+
 export function maybeShowReferralPopup() {
   const p = state.profile;
   if (decided || !p || p.is_admin) return;   // 관리자는 포인트가 무제한이라 보여 주지 않아요
   decided = true;
-  const key = `refpopup:${p.id}`;
   let last = 0;
-  try { last = Number(localStorage.getItem(key)) || 0; } catch { /* 저장이 막힌 기기면 매번 확률만 적용 */ }
-  if (Date.now() - last < GAP || Math.random() >= CHANCE) return;
-  try { localStorage.setItem(key, String(Date.now())); } catch { /* 무시 */ }
+  try { last = Number(localStorage.getItem(keyLast(p.id))) || 0; } catch { /* 저장이 막힌 기기면 못 띄워요 */ }
+  // 조건: 마지막 노출 시각으로부터 7일 경과 + 그 뒤 앱 방문 3일 이상 → 1번 노출
+  if (Date.now() - last < GAP || readDays(p.id).length < MIN_VISITS) return;
+  markReferralShown();
 
   const bonus = state.settings.referral_referrer_bonus ?? 1000;
   const newBonus = state.settings.referral_new_bonus ?? 500;
@@ -80,7 +110,7 @@ export function showGiftPopup(ids) {
     h('div', { class: 'lucky-title' }, '선물이 도착했어요! 🎁'),
     h('div', { class: 'lucky-face' }, avatarFull(preview, 130, '#fff4d6')),
     h('div', { class: 'lucky-lines' },
-      h('p', { class: 'lucky-desc' }, '친구 추천 보상으로 아바타 파츠를 받았어요'),
+      h('p', { class: 'lucky-desc' }, '선물로 아바타 파츠를 받았어요 🎁'),
       ...items.map((it) => h('p', { class: 'lucky-desc', style: { color: '#c47a00', fontWeight: 900 } }, `${SLOT_NAME[it.slot] || ''} · ${it.name}`))),
     h('div', { class: 'row gap' },
       h('button', { class: 'btn ghost grow', onclick: close }, '닫기'),

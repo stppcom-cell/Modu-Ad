@@ -227,3 +227,25 @@
   .att-dots i { width: 34px; height: 34px; }
 }
 @media (max-width: 360px) { .att-dots i { width: 30px; height: 30px; font-size: 11.5px; } .att-dots::before { left: 15px; right: 15px; } }
+
+/* 가입 축하 특별 이벤트 팝업 + 빛나는 랜덤박스 */
+.welcome-card { max-height: 92vh; overflow-y: auto; background: linear-gradient(180deg, #fff9e6 0%, #fff 38%); }
+.evt-badge { display: inline-block; padding: 5px 14px; border-radius: 999px; background: linear-gradient(90deg, #ff7a18, #ffb400); color: #fff; font-weight: 900; font-size: 13px; letter-spacing: -.3px; box-shadow: 0 4px 12px rgba(255, 122, 24, .35); }
+.evt-headline { font-size: 19px; font-weight: 900; color: var(--primary-dark); margin: 12px 0 0; line-height: 1.3; }
+.evt-big { font-size: 56px; font-weight: 900; line-height: 1.05; color: #e08a00; margin: 2px 0 4px; text-shadow: 0 3px 0 #ffe9a8, 0 6px 16px rgba(224, 138, 0, .3); animation: evtpulse 1.6s ease-in-out infinite; }
+.evt-sub { font-size: 15px; font-weight: 800; color: var(--text, #1c2a44); margin: 0 0 10px; }
+.mystery-box { display: block; width: 150px; height: 150px; margin: 4px auto 0; filter: drop-shadow(0 0 12px rgba(255, 211, 77, .9)); animation: boxglow 1.8s ease-in-out infinite; }
+.mystery-box .mb-rays { transform-origin: 60px 62px; animation: mbspin 10s linear infinite; }
+.mystery-box .mb-glow { transform-origin: 60px 62px; animation: evtpulse 1.8s ease-in-out infinite; }
+.mystery-box .mb-box { transform-origin: 60px 100px; animation: mbhop 1.8s ease-in-out infinite; }
+.mystery-box .mb-star { transform-box: fill-box; transform-origin: center; animation: mbtwinkle 1.4s ease-in-out infinite; }
+.mystery-box .mb-star.s2 { animation-delay: .35s; }
+.mystery-box .mb-star.s3 { animation-delay: .7s; }
+.mystery-box .mb-star.s4 { animation-delay: 1.05s; }
+.evt-box-text { font-size: 15px; font-weight: 800; color: #7c3aed; margin: 0 0 6px; line-height: 1.4; }
+@keyframes evtpulse { 50% { transform: scale(1.06); } }
+@keyframes boxglow { 50% { filter: drop-shadow(0 0 22px rgba(255, 211, 77, 1)); } }
+@keyframes mbspin { to { transform: rotate(360deg); } }
+@keyframes mbhop { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
+@keyframes mbtwinkle { 0%, 100% { transform: scale(.2); opacity: .2; } 50% { transform: scale(1.1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .evt-big, .mystery-box, .mystery-box * { animation: none !important; } }
