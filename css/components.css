@@ -249,3 +249,6 @@
 @keyframes mbhop { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
 @keyframes mbtwinkle { 0%, 100% { transform: scale(.2); opacity: .2; } 50% { transform: scale(1.1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .evt-big, .mystery-box, .mystery-box * { animation: none !important; } }
+.ref-code-box { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 2px dashed #ffb400; border-radius: 16px; background: #fffaf0; }
+.ref-code-box small { color: var(--muted); font-weight: 800; }
+.ref-code { font-size: 22px; letter-spacing: 2px; color: #c47a00; font-family: ui-monospace, Menlo, Consolas, monospace; user-select: all; }

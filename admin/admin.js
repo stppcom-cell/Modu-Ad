@@ -58,7 +58,7 @@ async function load() {
     if (AS) box.innerHTML = AS.render(av || {}, w).replace(/ width="[^"]*" height="[^"]*"/, ' width="100%" height="100%"');   // 팩이 값을 검사(clean)해서 만든 그림이라 안전해요
     return box;
   };
-  const LIVE_MS = 8 * 60 * 1000;   // 최종 방문이 8분 이내 = 지금 접속 중 (앱이 5분마다 신호를 보내요, SQL 040)
+  const LIVE_MS = 15 * 60 * 1000;   // 최종 방문이 15분 이내 = 지금 접속 중 (앱이 10분마다 신호를 보내요, SQL 041)
   const cardOf = (u) => {
         const amt = h('input', { type: 'number', inputmode: 'numeric', placeholder: '포인트 (빼려면 -100)', 'aria-label': '지급 포인트' });
         const pts = h('b', null, `${num(u.points)}P`);
@@ -113,7 +113,7 @@ async function load() {
     const n = userList.querySelectorAll('.adm-live:not(.off)').length;
     liveEl.textContent = ` · 🟢 지금 접속 중 ${num(n)}명`;
   }
-  // 실시간처럼 보이게: 30초마다 조용히 다시 불러와요 (화면이 켜져 있고, 포인트 입력 중이 아닐 때만)
+  // 실시간처럼 보이게: 60초마다 조용히 다시 불러와요 (화면이 켜져 있고, 포인트 입력 중이 아닐 때만)
   async function refreshQuiet() {
     if (document.hidden || usersPane.classList.contains('hidden') || userList.contains(document.activeElement) || !userList.querySelector('.adm-card')) return;
     try {
@@ -126,7 +126,7 @@ async function load() {
       updateLive();
     } catch { /* 다음 번에 다시 */ }
   }
-  setInterval(refreshQuiet, 30000);
+  setInterval(refreshQuiet, 60000);
   q.addEventListener('input', (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => drawUsers(), 400); }; })());
   sortSel.addEventListener('change', () => drawUsers());
   usersPane.append(h('div', { class: 'adm-tools' }, h('label', { class: 'adm-search' }, ico('search'), q), h('label', { class: 'adm-sortbox' }, ico('filter'), sortSel, ico('chev'))), h('div', { class: 'adm-count' }, ico('users'), countEl, liveEl), userList, h('div', { style: { height: '8px' } }), moreBtn);

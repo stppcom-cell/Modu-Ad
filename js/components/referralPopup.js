@@ -3,7 +3,7 @@
 //     (가입 축하 팝업도 "마지막 노출"로 쳐요)
 //     "친구 추천하면 포인트 + (팝업 본 뒤 24시간 안에 가입하면) 아바타 파츠 선물!"  (몇 번 보여 줬는지는 이 기기에만 기억해요 → 서버 비용 0)
 //  ② showGiftPopup: 친구 추천이 성사돼서 서버가 실제로 지급한 아바타 파츠를 알려 주는 "선물 도착" 팝업
-import { h, fmtNum } from '../lib/dom.js';
+import { h, fmtNum, toast } from '../lib/dom.js';
 import { state } from '../state.js';
 import { go } from '../router.js';
 import { shareLink } from '../lib/share.js';
@@ -94,7 +94,15 @@ export function maybeShowReferralPopup() {
       h('button', { class: 'btn primary grow', onclick: async () => {
         await shareLink({ title: '참말로유', url, text: `참말로유에서 무료로 홍보해요! 추천코드 ${code} 를 입력하고 가입하면 ${fmtNum(newBonus)}P를 받아요 🎁` });
         close();
-      } }, '친구에게 공유하기'))), '친구 추천 혜택 안내');
+      } }, '공유하기')),
+    // 링크 대신 코드로 가입해도 똑같은 혜택이에요 (가입 화면의 "추천코드" 칸에 입력)
+    h('div', { class: 'ref-code-box' },
+      h('small', null, '내 추천코드'),
+      h('b', { class: 'ref-code' }, code),
+      h('button', { class: 'btn small ghost', onclick: async () => {
+        try { await navigator.clipboard.writeText(code); toast('추천코드를 복사했어요'); } catch { toast(`추천코드: ${code}`); }
+      } }, '복사')),
+    h('p', { class: 'hint', style: { margin: '6px 0 0' } }, '친구가 링크 대신 이 코드를 가입 화면에 입력해도 똑같은 혜택을 받아요.')), '친구 추천 혜택 안내');
 }
 
 /** 서버가 지급해 둔 선물(아바타 파츠 id 목록)을 알려 줘요. 보여 주는 즉시 "알림 완료" 처리해서 다시 안 떠요 */
