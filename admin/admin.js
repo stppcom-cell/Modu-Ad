@@ -34,6 +34,7 @@ async function load() {
   const SORTS = [['seen', '최근 방문순'], ['joined', '가입 최신순'], ['joined_old', '가입 오래된순'], ['post', '최신 글 쓴순'], ['posts', '글 많은 순'], ['likes', '좋아요 많이 누른 순'], ['refs', '추천 많이 한 순'], ['points', '포인트 많은 순']];
   const sortSel = h('select', { 'aria-label': '정렬' }, SORTS.map(([v, l]) => h('option', { value: v }, l)));
   const countEl = h('span');
+  const liveEl = h('span', { class: 'adm-livecount' });
   const moreBtn = h('button', { class: 'adm-more hidden', onclick: () => drawUsers(true) }, '더 보기');
   const tabBtn = (label, on, fn, icon) => h('button', { class: on ? 'on' : '', onclick: fn }, ico(icon), label);
   const tabsEl = h('div', { class: 'adm-tabs' });
@@ -57,17 +58,11 @@ async function load() {
     if (AS) box.innerHTML = AS.render(av || {}, w).replace(/ width="[^"]*" height="[^"]*"/, ' width="100%" height="100%"');   // 팩이 값을 검사(clean)해서 만든 그림이라 안전해요
     return box;
   };
-  const ACTIVE_MS = 7 * 24 * 3600 * 1000;
-  let offset = 0;
-  async function drawUsers(more = false) {
-    if (!more) { offset = 0; userList.replaceChildren(h('p', { class: 'adm-note' }, '불러오는 중…')); }
-    try {
-      const rows = await api.adminMembers(q.value.trim(), sortSel.value, offset);
-      const noAvatarCol = rows.length > 0 && !('avatar' in rows[0]);   // SQL 을 아직 안 돌렸을 때 알려줘요
-      const cards = rows.map((u) => {
+  const LIVE_MS = 8 * 60 * 1000;   // 최종 방문이 8분 이내 = 지금 접속 중 (앱이 5분마다 신호를 보내요, SQL 040)
+  const cardOf = (u) => {
         const amt = h('input', { type: 'number', inputmode: 'numeric', placeholder: '포인트 (빼려면 -100)', 'aria-label': '지급 포인트' });
         const pts = h('b', null, `${num(u.points)}P`);
-        const live = u.last_seen_at && Date.now() - new Date(u.last_seen_at).getTime() < ACTIVE_MS;
+        const live = u.last_seen_at && Date.now() - new Date(u.last_seen_at).getTime() < LIVE_MS;
         return h('div', { class: 'adm-card' },
           h('div', { class: 'adm-av' }, faceOf(u.avatar), u.is_admin ? h('span', { class: 'crown' }, ico('crown')) : ''),
           h('div', { class: 'adm-main' },
@@ -75,7 +70,7 @@ async function load() {
               h('b', { class: 'adm-nick' }, u.nickname || '(닉네임 없음)'),
               h('span', { class: 'adm-real' }, u.is_admin ? ico('crown') : '', u.real_name ? `실명 ${u.real_name}` : '실명 없음'),
               h('span', { class: 'adm-tag' }, TYPE[u.member_type] || u.member_type || ''),
-              h('span', { class: `adm-live${live ? '' : ' off'}` }, live ? '활동중' : (u.last_seen_at ? '휴면' : '미방문'))),
+              h('span', { class: `adm-live${live ? '' : ' off'}` }, live ? '활동중' : (u.last_seen_at ? '오프라인' : '미방문'))),
             h('div', { class: 'adm-mail' }, ico('mail'), u.email || ''),
             h('div', { class: 'adm-stats' },
               stat('cal', '가입일', ymd(u.created_at)),
@@ -94,7 +89,14 @@ async function load() {
                 if (!(await confirmDialog(`${u.nickname || '이 회원'}님에게 ${num(v)}P를 ${v > 0 ? '지급' : '회수'}할까요?`))) return;
                 try { const now = await api.adminGrant(u.id, v); pts.textContent = `${num(now)}P`; amt.value = ''; toast('완료'); } catch { toast('실패했어요 (한도 ±1,000,000, 잔액 부족 확인)'); }
               } }, '지급', ico('go')))));
-      });
+  };
+  let offset = 0;
+  async function drawUsers(more = false) {
+    if (!more) { offset = 0; userList.replaceChildren(h('p', { class: 'adm-note' }, '불러오는 중…')); }
+    try {
+      const rows = await api.adminMembers(q.value.trim(), sortSel.value, offset);
+      const noAvatarCol = rows.length > 0 && !('avatar' in rows[0]);   // SQL 을 아직 안 돌렸을 때 알려줘요
+      const cards = rows.map(cardOf);
       if (!more) userList.replaceChildren(...(noAvatarCol ? [h('p', { class: 'adm-note' }, '아바타를 보려면 Supabase 에서 035 SQL 을 실행해 주세요. (033 → 034 → 035 순서)')] : []));
       userList.querySelectorAll('p.adm-note').forEach((n) => n.remove());
       if (!cards.length && !more) userList.append(h('p', { class: 'adm-note' }, '회원이 없어요.'));
@@ -104,11 +106,30 @@ async function load() {
       countEl.dataset.total = String(total);
       countEl.replaceChildren('총 ', h('em', null, num(total)), '명 중 ', h('em', null, num(Math.min(offset, total))), '명 표시');
       moreBtn.classList.toggle('hidden', offset >= total);
+      updateLive();
     } catch { userList.replaceChildren(h('p', { class: 'adm-note' }, '불러오지 못했어요. (033 SQL 을 Supabase 에서 실행했는지 확인해 주세요)')); }
   }
+  function updateLive() {   // 지금 화면에 보이는 회원 중 접속 중인 사람 수
+    const n = userList.querySelectorAll('.adm-live:not(.off)').length;
+    liveEl.textContent = ` · 🟢 지금 접속 중 ${num(n)}명`;
+  }
+  // 실시간처럼 보이게: 30초마다 조용히 다시 불러와요 (화면이 켜져 있고, 포인트 입력 중이 아닐 때만)
+  async function refreshQuiet() {
+    if (document.hidden || usersPane.classList.contains('hidden') || userList.contains(document.activeElement) || !userList.querySelector('.adm-card')) return;
+    try {
+      const pages = Math.max(1, Math.ceil(offset / 30));
+      const all = [];
+      for (let i = 0; i < pages; i++) all.push(...await api.adminMembers(q.value.trim(), sortSel.value, i * 30));
+      if (!all.length) return;
+      userList.querySelectorAll('.adm-card').forEach((n) => n.remove());
+      userList.append(...all.map(cardOf));
+      updateLive();
+    } catch { /* 다음 번에 다시 */ }
+  }
+  setInterval(refreshQuiet, 30000);
   q.addEventListener('input', (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => drawUsers(), 400); }; })());
   sortSel.addEventListener('change', () => drawUsers());
-  usersPane.append(h('div', { class: 'adm-tools' }, h('label', { class: 'adm-search' }, ico('search'), q), h('label', { class: 'adm-sortbox' }, ico('filter'), sortSel, ico('chev'))), h('div', { class: 'adm-count' }, ico('users'), countEl), userList, h('div', { style: { height: '8px' } }), moreBtn);
+  usersPane.append(h('div', { class: 'adm-tools' }, h('label', { class: 'adm-search' }, ico('search'), q), h('label', { class: 'adm-sortbox' }, ico('filter'), sortSel, ico('chev'))), h('div', { class: 'adm-count' }, ico('users'), countEl, liveEl), userList, h('div', { style: { height: '8px' } }), moreBtn);
   const draw = async () => {
     const rows = await api.adminReports();
     list.replaceChildren(...(rows.length ? rows.map((r) => h('div', { class: 'adm-rep', style: { opacity: r.handled ? 0.6 : 1 } },
