@@ -31,7 +31,7 @@ async function load() {
   const usersPane = h('div');
   const userList = h('div');
   const q = h('input', { placeholder: '닉네임 · 실명 · 이메일로 검색', maxlength: 40, 'aria-label': '회원 검색' });
-  const SORTS = [['seen', '최근 방문순'], ['joined', '가입 최신순'], ['joined_old', '가입 오래된순'], ['post', '최신 글 쓴순'], ['posts', '글 많은 순'], ['likes', '좋아요 많이 누른 순'], ['points', '포인트 많은 순']];
+  const SORTS = [['seen', '최근 방문순'], ['joined', '가입 최신순'], ['joined_old', '가입 오래된순'], ['post', '최신 글 쓴순'], ['posts', '글 많은 순'], ['likes', '좋아요 많이 누른 순'], ['refs', '추천 많이 한 순'], ['points', '포인트 많은 순']];
   const sortSel = h('select', { 'aria-label': '정렬' }, SORTS.map(([v, l]) => h('option', { value: v }, l)));
   const countEl = h('span');
   const moreBtn = h('button', { class: 'adm-more hidden', onclick: () => drawUsers(true) }, '더 보기');
@@ -50,11 +50,11 @@ async function load() {
   const when = (v) => { if (!v) return ''; const p = parts(v); return `${p.year}-${p.month}-${p.day} ${p.hour === '24' ? '00' : p.hour}:${p.minute}`; };   // 2026-11-02 10:30
   const TYPE = { personal: '개인', business: '사업자', company: '기업' };
   const stat = (icon, label, value, sub) => h('div', { class: `adm-stat s-${icon}` }, ico(icon === 'coin' ? 'coinbig' : icon), h('div', null, h('small', null, label), h('b', null, value), sub ? h('em', null, sub) : ''));
-  // 실제 아바타를 동그란 얼굴 사진처럼 보여줘요 (그림은 아바타 팩이 그리고, 여기서는 얼굴 쪽만 보이게 잘라요)
-  const faceOf = (av) => {
+  // 실제 아바타를 머리부터 신발까지 전체 그림으로 보여줘요 (그림은 아바타 팩이 그려요)
+  const faceOf = (av, w = 96) => {
     const box = h('span', { class: 'face' });
     const AS = window.AvatarSystem;
-    if (AS) box.innerHTML = AS.render(av || {}, 100).replace('viewBox="0 -12 200 270"', 'viewBox="24 4 152 152"').replace(/ width="[^"]*" height="[^"]*"/, ' width="100%" height="100%"');   // 팩이 값을 검사(clean)해서 만든 그림이라 안전해요
+    if (AS) box.innerHTML = AS.render(av || {}, w).replace(/ width="[^"]*" height="[^"]*"/, ' width="100%" height="100%"');   // 팩이 값을 검사(clean)해서 만든 그림이라 안전해요
     return box;
   };
   const ACTIVE_MS = 7 * 24 * 3600 * 1000;
@@ -78,10 +78,11 @@ async function load() {
             h('div', { class: 'adm-mail' }, ico('mail'), u.email || ''),
             h('div', { class: 'adm-stats' },
               stat('cal', '가입일', ymd(u.created_at)),
-              stat('clock', '최종 방문', u.last_seen_at ? when(u.last_seen_at) : '기록 없음', u.last_seen_at ? timeAgo(u.last_seen_at) : ''),
+              stat('clock', '최종 방문', u.last_seen_at ? (u.seen_estimated ? ymd(u.last_seen_at) : when(u.last_seen_at)) : '기록 없음', u.last_seen_at ? (u.seen_estimated ? '활동 기록으로 추정' : timeAgo(u.last_seen_at)) : ''),
               stat('doc', '최근 글', u.last_post_at ? ymd(u.last_post_at) : '없음', u.last_post_at ? timeAgo(u.last_post_at) : ''),
               stat('chat', '글 / 댓글', `${num(u.post_count)} / ${num(u.comment_count)}`),
               stat('heart', '좋아요 누른 수', `${num(u.like_count)}개`),
+              stat('gift', '회원 추천', `${num(u.referral_count)}명`),
               stat('check', '연속 출석', `${num(u.login_streak)}일`, u.last_login_bonus ? `마지막 ${u.last_login_bonus}` : ''),
               stat('warn', '신고 받음', `${num(u.reported_count)}건`),
               h('div', { class: 'adm-stat s-coin' }, ico('coinbig'), h('div', null, h('small', null, '보유 포인트'), pts))),
@@ -125,8 +126,14 @@ async function load() {
     try { await fn(); toast('완료'); draw(); } catch { toast('실패했어요'); }
   }
 
+  let myAv = mascot();   // 내 아바타를 못 불러오면 기본 마스코트 그림을 보여줘요
+  try {
+    const { data: me } = await sb().rpc('get_my_profile');
+    const mine = Array.isArray(me) ? me[0] : me;
+    if (mine && window.AvatarSystem) { myAv = h('span', { class: 'adm-me' }); myAv.innerHTML = window.AvatarSystem.render(mine.avatar || {}, 96).replace(/ width="[^"]*" height="[^"]*"/, ' width="100%" height="100%"'); }
+  } catch { /* 기본 마스코트 */ }
   app.replaceChildren(
-    h('div', { class: 'adm-hero' }, mascot(),
+    h('div', { class: 'adm-hero' }, myAv,
       h('div', { class: 'adm-title' }, h('h1', null, '참말로유'), h('span', { class: 'pill' }, ico('crown'), '관리자 페이지')),
       h('a', { class: 'adm-back', href: './' }, ico('home'), '앱으로')),
     h('div', { class: 'adm-kpis' },

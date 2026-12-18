@@ -15,6 +15,7 @@ const P = {
   check: '<circle cx="12" cy="12" r="9.5" fill="currentColor"/><path d="M7.5 12.3l3 3 6-6.3" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
   coin: '<ellipse cx="12" cy="17" rx="8" ry="3.6" fill="currentColor"/><ellipse cx="12" cy="13" rx="8" ry="3.6" fill="currentColor" opacity=".8"/><ellipse cx="12" cy="9" rx="8" ry="3.6" fill="currentColor" opacity=".6"/>',
   coinbig: '<circle cx="12" cy="12" r="10" fill="currentColor"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff" stroke-width="1.6" opacity=".8"/><path d="M12 8v8M9.8 10c0-1 1-1.6 2.2-1.6s2.2.6 2.2 1.5c0 2-4.4 1-4.4 3 0 1 1 1.6 2.2 1.6s2.2-.6 2.2-1.6" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/>',
+  gift: '<rect x="3.5" y="9" width="17" height="11" rx="2" fill="currentColor"/><rect x="2.5" y="6.5" width="19" height="4.5" rx="1.5" fill="currentColor" opacity=".8"/><path d="M12 6.5V20" stroke="#fff" stroke-width="2"/><path d="M12 6.5C9 6.5 7 5 8 3.8c1.2-1.4 4 .6 4 2.7zM12 6.5c3 0 5-1.5 4-2.7-1.2-1.4-4 .6-4 2.7z" fill="currentColor"/>',
   home: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="currentColor"/>',
   crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
   chev: '<path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
