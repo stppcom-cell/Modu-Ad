@@ -58,7 +58,7 @@ async function load() {
     if (AS) box.innerHTML = AS.render(av || {}, w).replace(/ width="[^"]*" height="[^"]*"/, ' width="100%" height="100%"');   // 팩이 값을 검사(clean)해서 만든 그림이라 안전해요
     return box;
   };
-  const LIVE_MS = 15 * 60 * 1000;   // 최종 방문이 15분 이내 = 지금 접속 중 (앱이 10분마다 신호를 보내요, SQL 041)
+  const LIVE_MS = 24 * 3600 * 1000;   // 최근 24시간 안에 접속(앱을 연) 기록이 있으면 "활동중" (앱을 열 때 이미 기록돼서 서버 비용 추가 0)
   const cardOf = (u) => {
         const amt = h('input', { type: 'number', inputmode: 'numeric', placeholder: '포인트 (빼려면 -100)', 'aria-label': '지급 포인트' });
         const pts = h('b', null, `${num(u.points)}P`);
@@ -70,7 +70,7 @@ async function load() {
               h('b', { class: 'adm-nick' }, u.nickname || '(닉네임 없음)'),
               h('span', { class: 'adm-real' }, u.is_admin ? ico('crown') : '', u.real_name ? `실명 ${u.real_name}` : '실명 없음'),
               h('span', { class: 'adm-tag' }, TYPE[u.member_type] || u.member_type || ''),
-              h('span', { class: `adm-live${live ? '' : ' off'}` }, live ? '활동중' : (u.last_seen_at ? '오프라인' : '미방문'))),
+              h('span', { class: `adm-live${live ? '' : ' off'}` }, live ? '활동중' : (u.last_seen_at ? '휴면' : '미방문'))),
             h('div', { class: 'adm-mail' }, ico('mail'), u.email || ''),
             h('div', { class: 'adm-stats' },
               stat('cal', '가입일', ymd(u.created_at)),
@@ -109,24 +109,10 @@ async function load() {
       updateLive();
     } catch { userList.replaceChildren(h('p', { class: 'adm-note' }, '불러오지 못했어요. (033 SQL 을 Supabase 에서 실행했는지 확인해 주세요)')); }
   }
-  function updateLive() {   // 지금 화면에 보이는 회원 중 접속 중인 사람 수
+  function updateLive() {   // 지금 화면에 보이는 회원 중 최근 24시간 안에 접속한 사람 수
     const n = userList.querySelectorAll('.adm-live:not(.off)').length;
-    liveEl.textContent = ` · 🟢 지금 접속 중 ${num(n)}명`;
+    liveEl.textContent = ` · 🟢 최근 24시간 접속 ${num(n)}명`;
   }
-  // 실시간처럼 보이게: 2분마다 조용히 다시 불러와요 (화면이 켜져 있고, 포인트 입력 중이 아닐 때만)
-  async function refreshQuiet() {
-    if (document.hidden || usersPane.classList.contains('hidden') || userList.contains(document.activeElement) || !userList.querySelector('.adm-card')) return;
-    try {
-      const pages = Math.max(1, Math.ceil(offset / 30));
-      const all = [];
-      for (let i = 0; i < pages; i++) all.push(...await api.adminMembers(q.value.trim(), sortSel.value, i * 30));
-      if (!all.length) return;
-      userList.querySelectorAll('.adm-card').forEach((n) => n.remove());
-      userList.append(...all.map(cardOf));
-      updateLive();
-    } catch { /* 다음 번에 다시 */ }
-  }
-  setInterval(refreshQuiet, 120000);
   q.addEventListener('input', (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => drawUsers(), 400); }; })());
   sortSel.addEventListener('change', () => drawUsers());
   usersPane.append(h('div', { class: 'adm-tools' }, h('label', { class: 'adm-search' }, ico('search'), q), h('label', { class: 'adm-sortbox' }, ico('filter'), sortSel, ico('chev'))), h('div', { class: 'adm-count' }, ico('users'), countEl, liveEl), userList, h('div', { style: { height: '8px' } }), moreBtn);
