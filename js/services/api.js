@@ -141,3 +141,6 @@ export const adminDeleteSearchTerm = (term) => rpc('admin_delete_search_term', {
 // ----- 홈 화면 섹션 (1번 호출로 전부) / 인기 검색어 기록 -----
 export const getHomeSections = () => rpc('get_home_sections');
 export const logSearch = (term) => rpc('log_search', { p_term: term });
+
+// "지금 접속 중" 신호 (presence.js 가 10분에 한 번 사용). 서버에 기능이 없어도 앱이 멈추지 않도록 오류는 무시해요
+export const touchSeen = () => sb().rpc('touch_seen').then(() => null, () => null);
