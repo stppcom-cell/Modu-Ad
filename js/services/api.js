@@ -112,6 +112,7 @@ export const updateProfile = (p) => rpc('update_profile', {
 });
 export const isNicknameAvailable = (nick) => rpc('is_nickname_available', { p_nickname: nick });   // true/false 만 돌려줘요
 export const getPointStatus = () => rpc('get_point_status');   // 한도·곧 사라질 포인트(서버에서 만료 정리도 해 줘요)
+export const getNextGift = () => rpc('get_next_gift');   // 친구 추천 안내 팝업에 보여 줄 "받을 아이템" id
 export const ackGifts = () => rpc('ack_gifts');   // 선물 팝업을 보여 준 뒤 "알림 완료" 처리
 export const getNotifications = () => rpc('get_notifications');
 export const markNotificationsRead = () => rpc('mark_notifications_read');

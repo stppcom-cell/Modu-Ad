@@ -7,7 +7,7 @@ import { state } from '../state.js';
 import { go } from '../router.js';
 import { shareLink } from '../lib/share.js';
 import { avatarFull } from './avatarView.js';
-import { ackGifts } from '../services/api.js';
+import { ackGifts, getNextGift } from '../services/api.js';
 
 const DAY = 24 * 3600 * 1000;
 const GAP = 3 * DAY;       // 이 기간 안에는 다시 안 띄워요
@@ -39,12 +39,24 @@ export function maybeShowReferralPopup() {
   const newBonus = state.settings.referral_new_bonus ?? 500;
   const code = p.referral_code;
   const url = `${state.config.APP_URL || location.origin + location.pathname}?ref=${code}`;
+  // 서버가 "미리 정해 둔" 받을 아이템 (실제로 지급될 그 아이템). 못 가져와도 팝업은 그대로 떠요
+  const slot = h('div', { class: 'gift-preview', style: { textAlign: 'center', margin: '0 0 10px' } });
+  const AS = window.AvatarSystem;
+  getNextGift().then((id) => {
+    const it = id && AS?.CATALOG?.find((i) => i.id === id);
+    if (!it || !slot.isConnected) return;
+    const preview = { ...(p.avatar || {}), [it.slot]: it.id };
+    slot.replaceChildren(
+      h('div', { class: 'lucky-face' }, avatarFull(preview, 110, '#fff4d6')),
+      h('p', { class: 'lucky-desc', style: { color: '#c47a00', fontWeight: 900, margin: '6px 0 0' } }, `내가 받을 아이템: ${SLOT_NAME[it.slot] || ''} · ${it.name}`));
+  }).catch(() => {});
   openOverlay((close) => h('div', { class: 'lucky-card' },
     h('div', { class: 'lucky-title' }, '친구 추천하고 선물 받아요! 🎁'),
     h('div', { class: 'lucky-amount' }, `+${fmtNum(bonus)}P`),
     h('div', { class: 'lucky-lines' },
-      h('p', { class: 'lucky-desc' }, '+ 아바타 파츠 랜덤 선물 1개!'),
+      h('p', { class: 'lucky-desc' }, '+ 아바타 파츠 선물 1개!'),
       h('p', { class: 'lucky-desc' }, '친구가 내 추천코드로 가입해서 프로필을 완성하거나 첫 광고를 올리면 드려요.')),
+    slot,
     h('p', { class: 'hint', style: { margin: '0 0 14px' } }, `가입한 친구도 ${fmtNum(newBonus)}P를 받아요.`),
     h('div', { class: 'row gap' },
       h('button', { class: 'btn ghost grow', onclick: close }, '나중에'),
