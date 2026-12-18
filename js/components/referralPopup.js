@@ -1,7 +1,7 @@
 // 친구 추천 팝업 2종
 //  ① maybeShowReferralPopup: 홈에 들어왔을 때 뜨는 안내. 조건: 마지막 노출로부터 7일 경과 + 앱 방문 3일 이상(날짜당 1번으로 셈) → 1번
 //     (가입 축하 팝업도 "마지막 노출"로 쳐요)
-//     "친구 추천하면 포인트 + (팝업 본 뒤 24시간 안에 가입하면) 아바타 파츠 선물!"  (몇 번 보여 줬는지는 이 기기에만 기억해요 → 서버 비용 0)
+//     "친구 추천하면 포인트 + (팝업 본 뒤 24시간 안에 가입한 친구 수만큼) 아바타 파츠 선물!"  (몇 번 보여 줬는지는 이 기기에만 기억해요 → 서버 비용 0)
 //  ② showGiftPopup: 친구 추천이 성사돼서 서버가 실제로 지급한 아바타 파츠를 알려 주는 "선물 도착" 팝업
 import { h, fmtNum, toast } from '../lib/dom.js';
 import { state } from '../state.js';
@@ -77,16 +77,16 @@ export function maybeShowReferralPopup() {
     if (!it || !slot.isConnected) return;
     const preview = { ...(p.avatar || {}), [it.slot]: it.id };
     slot.replaceChildren(
-      h('div', { style: { fontSize: '22px', fontWeight: 900, color: '#e5484d', lineHeight: 1.25, margin: '0 0 8px' } }, '⏰ 이 팝업을 본 뒤', h('br'), '24시간 안에 친구가 가입하면!'),
+      h('div', { style: { fontSize: '22px', fontWeight: 900, color: '#e5484d', lineHeight: 1.25, margin: '0 0 8px' } }, '⏰ 이 팝업을 본 뒤 24시간 안에', h('br'), '친구가 가입할 때마다!'),
       h('div', { class: 'lucky-face' }, avatarFull(preview, 110, '#fff4d6')),
-      h('p', { class: 'lucky-desc', style: { color: '#c47a00', fontWeight: 900, margin: '6px 0 0' } }, `🎁 ${SLOT_NAME[it.slot] || ''} · ${it.name} 선물!`),
-      h('p', { class: 'hint', style: { margin: '4px 0 0' } }, '24시간이 지나서 가입하면 이 아이템은 드리지 않아요.'));
+      h('p', { class: 'lucky-desc', style: { color: '#c47a00', fontWeight: 900, margin: '6px 0 0' } }, `🎁 첫 선물: ${SLOT_NAME[it.slot] || ''} · ${it.name}`),
+      h('p', { class: 'hint', style: { margin: '4px 0 0' } }, '24시간 안에 가입한 친구 수만큼 아이템을 드려요 (코드로 가입해도 같아요). 24시간이 지나서 가입하면 아이템은 없어요. 포인트는 친구가 올 때마다 항상 드려요.'));
   }).catch(() => {});
   openOverlay((close) => h('div', { class: 'lucky-card' },
     h('div', { class: 'lucky-title' }, '친구 추천하고 선물 받아요! 🎁'),
     h('div', { class: 'lucky-amount' }, `+${fmtNum(bonus)}P`),
     h('div', { class: 'lucky-lines' },
-      h('p', { class: 'lucky-desc' }, '친구가 내 추천코드로 가입해서 프로필을 완성하거나 첫 광고를 올리면 드려요.')),
+      h('p', { class: 'lucky-desc' }, '친구가 내 추천코드로 가입해서 프로필을 완성하거나 첫 광고를 올릴 때마다 드려요.')),
     slot,
     h('p', { class: 'hint', style: { margin: '0 0 14px' } }, `가입한 친구도 ${fmtNum(newBonus)}P를 받아요.`),
     h('div', { class: 'row gap' },

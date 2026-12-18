@@ -53,8 +53,8 @@ function card(mode, b, onClose) {
   const url = `${state.config.APP_URL || location.origin + location.pathname}?ref=${code}`;
   const title = mode === 'new' ? '🎁 친구 추천하고 포인트 받으세요!' : '🎉 광고 척척 올리시네요! 친구도 초대해 보세요';
   const desc = mode === 'new'
-    ? `내 추천코드로 가입한 친구는 +${b.nu}P, 친구가 프로필을 완성하거나 첫 광고를 올리면 나는 +${b.ref}P! (추천 팝업을 본 뒤 24시간 안에 가입하면 아바타 파츠 선물도!)`
-    : `친구가 내 추천코드로 가입해서 첫 광고를 올리면 나는 +${b.ref}P, 친구는 +${b.nu}P를 받아요. (추천 팝업을 본 뒤 24시간 안에 가입하면 아바타 파츠 선물도!)`;
+    ? `내 추천코드로 가입한 친구는 +${b.nu}P, 친구가 프로필을 완성하거나 첫 광고를 올리면 나는 +${b.ref}P! (추천 팝업을 본 뒤 24시간 안에 가입한 친구 수만큼 아바타 파츠 선물도!)`
+    : `친구가 내 추천코드로 가입해서 첫 광고를 올리면 나는 +${b.ref}P, 친구는 +${b.nu}P를 받아요. (추천 팝업을 본 뒤 24시간 안에 가입한 친구 수만큼 아바타 파츠 선물도!)`;
   return h('section', { class: 'ref-nudge', role: 'region', 'aria-label': '친구 추천 혜택' },
     h('button', { class: 'rn-x', 'aria-label': '닫기', onclick: onClose }, '✕'),
     h('b', { class: 'rn-t' }, title),
