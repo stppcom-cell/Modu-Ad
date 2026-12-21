@@ -38,10 +38,19 @@ async function load() {
   const moreBtn = h('button', { class: 'adm-more hidden', onclick: () => drawUsers(true) }, '더 보기');
   const tabBtn = (label, on, fn, icon) => h('button', { class: on ? 'on' : '', onclick: fn }, ico(icon), label);
   const tabsEl = h('div', { class: 'adm-tabs' });
-  function showTab(t) {   // 회원관리(왼쪽) · 신고(오른쪽)
+  // 댓글 탭: 모든 글의 모든 댓글을 최신순으로 (처음 눌렀을 때 한 번만 불러와요 → 서버 요청 절약)
+  const commentsPane = h('div', { class: 'hidden' });
+  const commentList = h('div');
+  const cq = h('input', { placeholder: '댓글 · 닉네임 · 글 내용으로 검색', maxlength: 40, 'aria-label': '댓글 검색' });
+  const commentCount = h('span');
+  const commentMore = h('button', { class: 'adm-more hidden', onclick: () => drawComments(true) }, '더 보기');
+  let commentsLoaded = false;
+  function showTab(t) {   // 회원관리 · 댓글 · 신고
     reportsPane.classList.toggle('hidden', t !== 'reports');
     usersPane.classList.toggle('hidden', t !== 'users');
-    tabsEl.replaceChildren(tabBtn('회원관리', t === 'users', () => showTab('users'), 'users'), tabBtn(`신고${stats.open_reports ? ` (${stats.open_reports})` : ''}`, t === 'reports', () => showTab('reports'), 'warn'));
+    commentsPane.classList.toggle('hidden', t !== 'comments');
+    tabsEl.replaceChildren(tabBtn('회원관리', t === 'users', () => showTab('users'), 'users'), tabBtn('댓글', t === 'comments', () => showTab('comments'), 'chat'), tabBtn(`신고${stats.open_reports ? ` (${stats.open_reports})` : ''}`, t === 'reports', () => showTab('reports'), 'warn'));
+    if (t === 'comments' && !commentsLoaded) { commentsLoaded = true; drawComments(); }
   }
   showTab('users');
   const num = (v) => Number(v || 0).toLocaleString('ko-KR');
@@ -113,6 +122,40 @@ async function load() {
     const n = userList.querySelectorAll('.adm-live:not(.off)').length;
     liveEl.textContent = ` · 🟢 최근 24시간 접속 ${num(n)}명`;
   }
+  // ----- 댓글 탭 -----
+  let cOffset = 0;
+  const commentCard = (c) => {
+    const row = h('div', { class: 'adm-cm' },
+      h('div', { class: 'cm-top' },
+        h('b', { class: 'cm-nick' }, c.nickname || '(탈퇴/알 수 없음)'),
+        h('span', { class: 'cm-when' }, `${when(c.created_at)} · ${timeAgo(c.created_at)}`),
+        c.post_status !== 'active' ? h('span', { class: 'cm-hidden' }, '숨김 글') : ''),
+      h('p', { class: 'cm-text' }, c.content),
+      h('div', { class: 'cm-post' }, ico('doc'), h('span', null, c.post_preview || '(글 내용 없음)')),
+      h('div', { class: 'cm-act' },
+        h('a', { class: 'cm-btn', href: `/#/post/${c.post_id}`, target: '_blank', rel: 'noopener' }, '글 보기'),
+        h('button', { class: 'cm-btn danger', onclick: async () => {
+          if (!(await confirmDialog('이 댓글을 삭제할까요? 되돌릴 수 없어요.', { okText: '삭제', danger: true }))) return;
+          try { await api.deleteComment(c.id); row.remove(); toast('삭제했어요'); } catch { toast('삭제하지 못했어요'); }
+        } }, '삭제')));
+    return row;
+  };
+  async function drawComments(more = false) {
+    if (!more) { cOffset = 0; commentList.replaceChildren(h('p', { class: 'adm-note' }, '불러오는 중…')); }
+    try {
+      const rows = await api.adminComments(cq.value.trim(), cOffset);
+      if (!more) commentList.replaceChildren();
+      if (!rows.length && !more) commentList.append(h('p', { class: 'adm-note' }, '댓글이 없어요.'));
+      commentList.append(...rows.map(commentCard));
+      cOffset += rows.length;
+      const total = rows[0]?.total_count ?? (more ? Number(commentCount.dataset.total || 0) : 0);
+      commentCount.dataset.total = String(total);
+      commentCount.replaceChildren('총 ', h('em', null, num(total)), '개 중 ', h('em', null, num(Math.min(cOffset, total))), '개 표시');
+      commentMore.classList.toggle('hidden', cOffset >= total);
+    } catch { commentList.replaceChildren(h('p', { class: 'adm-note' }, '불러오지 못했어요. (043 SQL 을 Supabase 에서 실행했는지 확인해 주세요)')); }
+  }
+  cq.addEventListener('input', (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => drawComments(), 400); }; })());
+  commentsPane.append(h('div', { class: 'adm-tools' }, h('label', { class: 'adm-search' }, ico('search'), cq)), h('div', { class: 'adm-count' }, ico('chat'), commentCount), commentList, h('div', { style: { height: '8px' } }), commentMore);
   q.addEventListener('input', (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => drawUsers(), 400); }; })());
   sortSel.addEventListener('change', () => drawUsers());
   usersPane.append(h('div', { class: 'adm-tools' }, h('label', { class: 'adm-search' }, ico('search'), q), h('label', { class: 'adm-sortbox' }, ico('filter'), sortSel, ico('chev'))), h('div', { class: 'adm-count' }, ico('users'), countEl, liveEl), userList, h('div', { style: { height: '8px' } }), moreBtn);
@@ -147,7 +190,7 @@ async function load() {
     h('div', { class: 'adm-kpis' },
       ...[['users', 'k1', '회원 수', stats.users], ['mega', 'k2', '광고 수', stats.posts], ['eyeoff', 'k3', '숨김 글', stats.hidden_posts], ['warn', 'k4', '미처리 신고', stats.open_reports]]
         .map(([ic, k, label, v]) => h('div', { class: `adm-kpi ${k}` }, ico(ic), h('div', null, h('small', null, label), h('b', null, num(v)))))),
-    tabsEl, reportsPane, usersPane);
+    tabsEl, reportsPane, usersPane, commentsPane);
   draw();
   drawUsers();
 }

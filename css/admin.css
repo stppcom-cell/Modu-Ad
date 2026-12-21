@@ -106,3 +106,17 @@ body.adm-body { margin: 0; min-height: 100vh; background: linear-gradient(180deg
 .adm-stat.s-gift .ai { color: #e0698a; }
 @media (max-width: 640px) { .adm-av { width: 96px; height: 130px; } .adm-me { width: 60px; height: 81px; } }
 .adm-livecount { color: #138a45; font-weight: 900; }
+
+/* 댓글 탭 */
+.adm-cm { background: #ffffffee; border-radius: 20px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 4px 12px #2b6cb01a; }
+.adm-cm .cm-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adm-cm .cm-nick { font-size: 16px; font-weight: 900; color: #16345c; }
+.adm-cm .cm-when { font-size: 12px; font-weight: 700; color: #6b7a8c; }
+.adm-cm .cm-hidden { margin-left: auto; background: #eceff3; color: #6b7a8c; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 900; }
+.adm-cm .cm-text { margin: 8px 0; white-space: pre-line; word-break: break-word; font-weight: 700; color: #243a52; }
+.adm-cm .cm-post { display: flex; align-items: center; gap: 6px; background: #eef5ff; border-radius: 12px; padding: 7px 10px; font-size: 13px; font-weight: 700; color: #4a5f78; min-width: 0; }
+.adm-cm .cm-post .ai { width: 18px; height: 18px; color: #3b82e6; flex: none; }
+.adm-cm .cm-post span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.adm-cm .cm-act { display: flex; gap: 8px; margin-top: 8px; justify-content: flex-end; }
+.adm-cm .cm-btn { border: 0; border-radius: 12px; padding: 8px 16px; background: #e6f0ff; color: #1b4f9c; font: inherit; font-weight: 900; font-size: 14px; text-decoration: none; cursor: pointer; }
+.adm-cm .cm-btn.danger { background: #fde8e8; color: #c0392b; }

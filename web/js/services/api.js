@@ -52,12 +52,19 @@ export async function updatePost(id, fields) {
   const { error } = await sb().from('posts').update(fields).eq('id', id);
   if (error) throw error;
 }
+export const setPostRegion = (id, region) => rpc('set_post_region', { p_post_id: id, p_region: region });   // 'ALL' = 전국 (내 글만, 서버가 확인)
 export const setPostImages = (id, paths) => rpc('set_post_images', { p_post_id: id, p_paths: paths });
 export const reorderImages = (id, paths) => rpc('reorder_post_images', { p_post_id: id, p_paths: paths });
 export const bumpPost = (id) => rpc('bump_post', { p_post_id: id });
 export async function deletePost(id) {
   const { error } = await sb().from('posts').delete().eq('id', id);
   if (error) throw error;
+}
+/** 내가 올린 광고 개수 (숫자만 가져와서 가벼워요) */
+export async function myPostCount() {
+  const { count, error } = await sb().from('posts').select('id', { count: 'exact', head: true }).eq('author_id', state.profile.id);
+  if (error) throw error;
+  return count || 0;
 }
 export async function listMyPosts() {
   const { data, error } = await sb().from('posts')
@@ -105,6 +112,8 @@ export const updateProfile = (p) => rpc('update_profile', {
 });
 export const isNicknameAvailable = (nick) => rpc('is_nickname_available', { p_nickname: nick });   // true/false 만 돌려줘요
 export const getPointStatus = () => rpc('get_point_status');   // 한도·곧 사라질 포인트(서버에서 만료 정리도 해 줘요)
+export const getNextGift = () => rpc('get_next_gift');   // 친구 추천 안내 팝업에 보여 줄 "받을 아이템" id
+export const ackGifts = () => rpc('ack_gifts');   // 선물 팝업을 보여 준 뒤 "알림 완료" 처리
 export const getNotifications = () => rpc('get_notifications');
 export const markNotificationsRead = () => rpc('mark_notifications_read');
 
@@ -123,9 +132,12 @@ export async function referralCount() {
 export const adminStats = () => rpc('admin_stats');
 export const adminReports = () => rpc('admin_list_reports', { p_limit: 50 });
 export const adminSetStatus = (id, status) => rpc('admin_set_post_status', { p_post_id: id, p_status: status });
+export const adminMembers = (q, sort, offset) => rpc('admin_list_members', { p_query: q || null, p_sort: sort || 'seen', p_limit: 30, p_offset: offset || 0 });   // 관리자 회원관리 목록(서버가 관리자인지 확인)
+export const adminComments = (q, offset) => rpc('admin_list_comments', { p_query: q || null, p_limit: 30, p_offset: offset || 0 });   // 관리자: 모든 글의 모든 댓글(서버가 관리자인지 확인)
 export const adminUsers = (q) => rpc('admin_list_users', { p_query: q || null, p_limit: 30 });
 export const adminGrant = (userId, delta, memo) => rpc('admin_grant_points', { p_user: userId, p_delta: delta, p_memo: memo || null });
 export const adminHandled = (id) => rpc('admin_mark_report_handled', { p_report_id: id });
+export const adminDeleteSearchTerm = (term) => rpc('admin_delete_search_term', { p_term: term });   // 인기 검색어 삭제(서버가 관리자인지 확인)
 
 // ----- 홈 화면 섹션 (1번 호출로 전부) / 인기 검색어 기록 -----
 export const getHomeSections = () => rpc('get_home_sections');

@@ -79,5 +79,6 @@ export function mountWebHeader(el) {
 
   on('route', draw);
   on('unread', draw);
+  on('profile', draw);   // 로그인 직후 내 정보가 늦게 도착해도 관리자 버튼·내 얼굴이 바로 나타나게
   draw();
 }

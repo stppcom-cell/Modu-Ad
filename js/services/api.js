@@ -133,6 +133,7 @@ export const adminStats = () => rpc('admin_stats');
 export const adminReports = () => rpc('admin_list_reports', { p_limit: 50 });
 export const adminSetStatus = (id, status) => rpc('admin_set_post_status', { p_post_id: id, p_status: status });
 export const adminMembers = (q, sort, offset) => rpc('admin_list_members', { p_query: q || null, p_sort: sort || 'seen', p_limit: 30, p_offset: offset || 0 });   // 관리자 회원관리 목록(서버가 관리자인지 확인)
+export const adminComments = (q, offset) => rpc('admin_list_comments', { p_query: q || null, p_limit: 30, p_offset: offset || 0 });   // 관리자: 모든 글의 모든 댓글(서버가 관리자인지 확인)
 export const adminUsers = (q) => rpc('admin_list_users', { p_query: q || null, p_limit: 30 });
 export const adminGrant = (userId, delta, memo) => rpc('admin_grant_points', { p_user: userId, p_delta: delta, p_memo: memo || null });
 export const adminHandled = (id) => rpc('admin_mark_report_handled', { p_report_id: id });
@@ -141,6 +142,3 @@ export const adminDeleteSearchTerm = (term) => rpc('admin_delete_search_term', {
 // ----- 홈 화면 섹션 (1번 호출로 전부) / 인기 검색어 기록 -----
 export const getHomeSections = () => rpc('get_home_sections');
 export const logSearch = (term) => rpc('log_search', { p_term: term });
-
-// "지금 접속 중" 신호 (presence.js 가 10분에 한 번 사용). 서버에 기능이 없어도 앱이 멈추지 않도록 오류는 무시해요
-export const touchSeen = () => sb().rpc('touch_seen').then(() => null, () => null);
