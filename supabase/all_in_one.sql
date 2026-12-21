@@ -3889,3 +3889,885 @@ begin
 end $$;
 revoke all on function public.update_profile(text, text, text[], text, text, text, text, boolean, boolean, boolean) from public, anon, authenticated;
 grant execute on function public.update_profile(text, text, text[], text, text, text, text, boolean, boolean, boolean) to authenticated;
+
+-- ===== 027 =====
+-- ============================================================
+-- 027: 인기 검색어를 관리자가 지울 수 있게 (부적절한 검색어 정리용)
+--  - admin_delete_search_term(검색어): 관리자만 실행 가능(서버가 한 번 더 확인).
+--    지운 검색어는 "금지 목록"에도 넣어서, 다른 사람이 또 검색해도 인기 검색어에 다시 나오지 않아요.
+--  - log_search: 금지 목록에 있는 검색어는 기록하지 않아요.
+-- 여러 번 실행해도 안전해요. (026 다음에 실행)
+-- ============================================================
+
+-- 1) 금지된 검색어 목록 (앱에서 직접 접근 금지: 아래 함수로만)
+create table if not exists public.blocked_search_terms (
+  term       text primary key,
+  created_at timestamptz not null default now()
+);
+alter table public.blocked_search_terms enable row level security;
+revoke all on public.blocked_search_terms from anon, authenticated;
+
+-- 2) 검색어 기록 (016 과 같은 규칙 + 금지 목록은 건너뜀)
+create or replace function public.log_search(p_term text)
+returns void language plpgsql security definer set search_path = public as $$
+declare t text := lower(regexp_replace(btrim(coalesce(p_term, '')), '\s+', ' ', 'g'));
+begin
+  if t !~ '^[0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ ]{2,20}$' then return; end if;
+  if exists (select 1 from public.blocked_search_terms b where b.term = t) then return; end if;
+  insert into public.search_terms (day, term) values (public.kst_today(), t)
+  on conflict (day, term) do update set cnt = public.search_terms.cnt + 1;
+  if random() < 0.02 then delete from public.search_terms where day < public.kst_today() - 14; end if;
+end $$;
+revoke all on function public.log_search(text) from public, anon, authenticated;
+grant execute on function public.log_search(text) to anon, authenticated;
+
+-- 3) 관리자 전용: 인기 검색어 삭제
+create or replace function public.admin_delete_search_term(p_term text)
+returns void language plpgsql security definer set search_path = public as $$
+declare t text := lower(regexp_replace(btrim(coalesce(p_term, '')), '\s+', ' ', 'g'));
+begin
+  if not public.is_admin() then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if t = '' or char_length(t) > 40 then return; end if;
+  delete from public.search_terms where term = t;
+  insert into public.blocked_search_terms (term) values (t) on conflict do nothing;
+end $$;
+revoke all on function public.admin_delete_search_term(text) from public, anon, authenticated;
+grant execute on function public.admin_delete_search_term(text) to authenticated;
+
+-- ===== 028 =====
+-- ============================================================
+-- 028: 글쓰기 "노출 지역"에 전국 추가
+--  - 글의 지역(region_code)이 비어 있으면 "전국 노출" 이에요. 어느 지역으로 걸러 봐도 그 글이 나와요.
+--  - create_post: 앱이 지역 코드에 'ALL' 을 보내면 전국으로 저장해요.
+--  - get_feed: 지역 필터를 켜도 전국 글은 함께 보여 줘요.
+-- 여러 번 실행해도 안전해요. (027 다음에 실행)
+-- ============================================================
+
+-- 1) 글 등록
+create or replace function public.create_post(
+  p_tab text, p_content text, p_category text, p_region_code text, p_image_paths text[],
+  p_place_name text, p_lat double precision, p_lng double precision, p_reward_level int,
+  p_contact text default null
+) returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_me public.profiles;
+  v_cost int := public.setting_int('post_cost', 300);
+  v_id uuid;
+  v_img text;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  select * into v_me from public.profiles where id = v_uid for update;
+  if not found or not v_me.onboarded then raise exception 'not_onboarded'; end if;
+
+  p_content := btrim(coalesce(p_content, ''));
+  if char_length(p_content) not between 1 and 2000 then raise exception 'invalid_content'; end if;
+  if p_category is not null and not exists (select 1 from public.categories where id = p_category) then
+    raise exception 'invalid_category';
+  end if;
+  if p_region_code = 'ALL' then
+    p_region_code := null;   -- 전국 노출: 지역 칸을 비워 두면 어느 지역에서 봐도 나와요
+  else
+    p_region_code := coalesce(p_region_code, v_me.region_code);
+    if not exists (select 1 from public.regions where code = p_region_code) then raise exception 'invalid_region'; end if;
+  end if;
+  p_image_paths := coalesce(p_image_paths, '{}');
+  if cardinality(p_image_paths) > 5 then raise exception 'too_many_images'; end if;
+  foreach v_img in array p_image_paths loop
+    if v_img !~ ('^' || v_uid::text || '/[0-9a-fA-F-]{36}\.(webp|jpg)$') then raise exception 'invalid_image_path'; end if;
+  end loop;
+  if (p_lat is null) <> (p_lng is null) then raise exception 'invalid_location'; end if;
+
+  if not v_me.is_admin then
+    if (select count(*) from public.posts where author_id = v_uid and created_at > now() - interval '24 hours') >= 10 then
+      raise exception 'daily_post_limit';
+    end if;
+    if not public._add_points(v_uid, -v_cost, 'post_cost') then raise exception 'not_enough_points'; end if;
+  end if;
+
+  insert into public.posts (author_id, tab, content, category, region_code, image_paths, place_name, lat, lng, reward_level, contact)
+  values (v_uid, 'personal', p_content, p_category, p_region_code, p_image_paths,
+          nullif(left(btrim(coalesce(p_place_name, '')), 80), ''), p_lat, p_lng, 0,
+          nullif(left(btrim(coalesce(p_contact, '')), 30), ''))
+  returning id into v_id;
+  perform public._pay_referrer(v_uid);
+  return v_id;
+end $$;
+revoke all on function public.create_post(text, text, text, text, text[], text, double precision, double precision, int, text) from public, anon;
+grant execute on function public.create_post(text, text, text, text, text[], text, double precision, double precision, int, text) to authenticated;
+
+-- 2) 글 목록
+create or replace function public.get_feed(
+  p_tab text default null, p_category text default null, p_region text default null, p_query text default null,
+  p_cursor_rank int default null, p_cursor_at timestamptz default null, p_limit int default 20
+) returns table (
+  id uuid, author_id uuid, nickname text, avatar jsonb, tab text, category text,
+  region_code text, region_name text, preview text, image_paths text[], place_name text,
+  reward_level smallint, view_count int, like_count int, comment_count int,
+  created_at timestamptz, region_rank int
+) language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare
+  v_uid uuid := auth.uid();   -- 비회원이면 null
+  v_rc text;
+  v_lim int := least(greatest(coalesce(p_limit, 20), 1), 30);
+  v_q text;
+begin
+  if v_uid is not null then
+    select pr.region_code into v_rc from public.profiles pr where pr.id = v_uid;
+  end if;
+  if p_region is not null and p_region !~ '^[A-Za-z0-9-]{1,20}$' then p_region := null; end if;
+  v_q := nullif(btrim(coalesce(p_query, '')), '');
+  if v_q is not null then
+    v_q := replace(replace(replace(left(v_q, 30), '\', '\\'), '%', '\%'), '_', '\_');
+  end if;
+
+  return query
+  with base as (
+    select p.*, coalesce(p.bumped_at, p.created_at) as sort_at,
+      (case
+        when v_rc is null then 3
+        when p.region_code = v_rc then 0
+        when split_part(p.region_code, '-', 1) || '-' || split_part(p.region_code, '-', 2)
+           = split_part(v_rc, '-', 1) || '-' || split_part(v_rc, '-', 2) then 1
+        when split_part(p.region_code, '-', 1) = split_part(v_rc, '-', 1) then 2
+        else 3
+      end)::int as rk
+    from public.posts p
+    where p.status = 'active'
+      and coalesce(p.bumped_at, p.created_at) > now() - make_interval(days => public.setting_int('post_expire_days', 10))
+      and (p_tab is null or p.tab = p_tab)
+      and (p_category is null or p.category = p_category)
+      and (p_region is null or p.region_code is null or p.region_code like p_region || '%')   -- 전국 노출 글(region_code 비어 있음)은 어느 지역 필터에서도 보여요
+      and (v_q is null or p.content ilike '%' || v_q || '%')
+      and (v_uid is null or not exists (select 1 from public.blocks b where b.blocker_id = v_uid and b.blocked_id = p.author_id))
+  )
+  select b.id, b.author_id, u.nickname, u.avatar, b.tab, b.category,
+         b.region_code, r.name, left(b.content, 200), b.image_paths, b.place_name,
+         b.reward_level, b.view_count, b.like_count, b.comment_count, b.sort_at, b.rk
+    from base b
+    join public.profiles u on u.id = b.author_id
+    left join public.regions r on r.code = b.region_code
+   where p_cursor_at is null
+      or b.sort_at < p_cursor_at
+   order by b.sort_at desc
+   limit v_lim;
+end $$;
+
+
+
+grant execute on function public.get_feed(text, text, text, text, int, timestamptz, int) to anon, authenticated;
+
+-- ===== 029 =====
+-- ============================================================
+-- 029: 글 수정에서 "노출 지역"도 바꿀 수 있게
+--  - set_post_region(글, 지역): 내 글만 바꿀 수 있어요. 지역 코드에 'ALL' 을 보내면 "전국 노출"이에요.
+--  - (카테고리·내용·위치·연락처는 기존 권한으로 이미 수정 가능해서 SQL 변경이 없어요)
+-- 여러 번 실행해도 안전해요. (028 다음에 실행)
+-- ============================================================
+create or replace function public.set_post_region(p_post_id uuid, p_region text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_code text;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  if p_region = 'ALL' then
+    v_code := null;
+  else
+    if p_region is null or not exists (select 1 from public.regions where code = p_region) then
+      raise exception 'invalid_region';
+    end if;
+    v_code := p_region;
+  end if;
+  update public.posts set region_code = v_code where id = p_post_id and author_id = v_uid;
+  if not found then raise exception 'not_found'; end if;   -- 남의 글이거나 없는 글
+end $$;
+revoke all on function public.set_post_region(uuid, text) from public, anon, authenticated;
+grant execute on function public.set_post_region(uuid, text) to authenticated;
+
+-- ===== 030 =====
+-- ============================================================
+-- 030: 친구 추천 보상에 "아바타 파츠 랜덤 선물" 추가
+--  - 친구가 프로필을 완성하거나 첫 광고를 올리면: 추천한 사람에게 포인트(기존) + 아직 없는 유료 파츠 1개를 랜덤 지급
+--  - 지급된 파츠는 바로 "내 아이템"이 되고(아바타 꾸미기에서 사용 가능), 다음에 앱을 열 때 "선물 도착" 팝업이 떠요
+--  - 이미 모든 유료 파츠를 가진 사람은 파츠 선물만 건너뛰어요 (포인트는 그대로 지급)
+--  - profiles.pending_gifts: 아직 팝업으로 알려 주지 않은 선물 목록 (본인만 볼 수 있어요: get_my_profile 로만 읽힘)
+-- 여러 번 실행해도 안전해요. (029 다음에 실행)
+-- ============================================================
+
+alter table public.profiles add column if not exists pending_gifts text[] not null default '{}';
+
+-- 1) 랜덤 파츠 지급 (내부용 함수: 앱에서 직접 호출 불가)
+create or replace function public._gift_random_part(p_user uuid)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_item text;
+begin
+  select i.id into v_item
+    from public.avatar_items i
+   where i.price > 0
+     and not exists (select 1 from public.user_items u where u.user_id = p_user and u.item_id = i.id)
+   order by random()
+   limit 1;
+  if v_item is null then return null; end if;   -- 유료 파츠를 이미 다 가진 경우
+  insert into public.user_items (user_id, item_id) values (p_user, v_item) on conflict do nothing;
+  update public.profiles set pending_gifts = array_append(pending_gifts, v_item) where id = p_user;
+  return v_item;
+end $$;
+revoke all on function public._gift_random_part(uuid) from public, anon, authenticated;
+
+-- 2) 추천인 보상: 포인트 + 랜덤 파츠 (017 의 함수를 이어서 확장. 보상은 추천당 1번만)
+create or replace function public._pay_referrer(p_referred uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_ref uuid;
+begin
+  update public.referrals set rewarded_at = now()
+   where referred_id = p_referred and rewarded_at is null
+  returning referrer_id into v_ref;
+  if v_ref is not null then
+    perform public._add_points(v_ref, public.setting_int('referral_referrer_bonus', 1000), 'referral_referrer', p_referred);
+    perform public._gift_random_part(v_ref);
+  end if;
+end $$;
+revoke all on function public._pay_referrer(uuid) from public, anon, authenticated;
+
+-- 3) 선물 팝업을 보여 준 뒤 "알림 완료" 처리 (내 것만)
+create or replace function public.ack_gifts()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  update public.profiles set pending_gifts = '{}' where id = auth.uid() and cardinality(pending_gifts) > 0;
+end $$;
+revoke all on function public.ack_gifts() from public, anon, authenticated;
+grant execute on function public.ack_gifts() to authenticated;
+
+-- ===== 031 =====
+-- ============================================================
+-- 031: 관리자 회원관리 — 실명 · 최종 방문 · 활동 현황 · 정렬
+--  - profiles.last_seen_at: 회원이 앱을 연 가장 최근 시각. 앱을 켤 때 이미 부르는 get_my_profile 안에서
+--    "10분에 한 번만" 기록해요 → 서버 호출이 늘지 않아요(비용 0). 이 SQL 이후에 방문한 때부터 기록돼요.
+--  - admin_list_members: 관리자만 호출 가능(서버가 is_admin 확인). 실명·이메일·방문·글/댓글 수·신고받은 수를 한 번에 줘요.
+--    정렬: seen(최근 방문) / joined(가입 최신) / joined_old(가입 오래된) / post(최신 글 쓴) / posts(글 많은) / points(포인트 많은)
+-- 여러 번 실행해도 안전해요. (030 다음에 실행)
+-- ============================================================
+
+alter table public.profiles add column if not exists last_seen_at timestamptz;
+
+-- 1) 내 정보 불러오기 (018 의 함수 + 최종 방문 시각 기록, 10분 간격)
+create or replace function public.get_my_profile()
+returns setof public.profiles language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  perform public._ensure_profile(auth.uid());
+  perform public._expire_points(auth.uid());
+  update public.profiles set last_seen_at = now()
+   where id = auth.uid() and (last_seen_at is null or last_seen_at < now() - interval '10 minutes');
+  return query select * from public.profiles where id = auth.uid();
+end $$;
+revoke all on function public.get_my_profile() from public, anon;
+grant execute on function public.get_my_profile() to authenticated;
+
+-- 2) 관리자 회원 목록
+drop function if exists public.admin_list_members(text, text, int, int);
+create function public.admin_list_members(
+  p_query text default null, p_sort text default 'seen', p_limit int default 30, p_offset int default 0)
+returns table (
+  id uuid, nickname text, real_name text, email text, member_type text, points int, is_admin boolean,
+  created_at timestamptz, last_seen_at timestamptz, login_streak int, last_login_bonus date,
+  post_count bigint, comment_count bigint, last_post_at timestamptz, reported_count bigint, total_count bigint)
+language plpgsql stable security definer set search_path = public, auth as $$
+#variable_conflict use_column
+declare
+  v_q text := nullif(btrim(coalesce(p_query, '')), '');
+  v_sort text := case when p_sort in ('seen', 'joined', 'joined_old', 'post', 'posts', 'points') then p_sort else 'seen' end;
+begin
+  if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  if v_q is not null then v_q := replace(replace(replace(left(v_q, 40), '\', '\\'), '%', '\%'), '_', '\_'); end if;
+  return query
+  with m as (
+    select p.id, p.nickname, p.name as real_name, u.email::text as email, p.member_type, p.points, p.is_admin,
+           p.created_at, p.last_seen_at, p.login_streak, p.last_login_bonus,
+           coalesce(pp.cnt, 0) as post_count, coalesce(cc.cnt, 0) as comment_count, pp.last_at as last_post_at,
+           coalesce(rr.cnt, 0) as reported_count
+      from public.profiles p
+      join auth.users u on u.id = p.id
+      left join (select author_id, count(*) cnt, max(created_at) last_at from public.posts group by author_id) pp on pp.author_id = p.id
+      left join (select author_id, count(*) cnt from public.comments group by author_id) cc on cc.author_id = p.id
+      left join (select po.author_id, count(*) cnt from public.reports r join public.posts po on po.id = r.post_id group by po.author_id) rr on rr.author_id = p.id
+     where p.onboarded
+       and (v_q is null or p.nickname ilike '%' || v_q || '%' or p.name ilike '%' || v_q || '%' or u.email ilike '%' || v_q || '%'))
+  select m.id, m.nickname, m.real_name, m.email, m.member_type, m.points, m.is_admin, m.created_at, m.last_seen_at,
+         m.login_streak, m.last_login_bonus, m.post_count, m.comment_count, m.last_post_at, m.reported_count,
+         count(*) over () as total_count
+    from m
+   order by
+     case when v_sort = 'seen' then m.last_seen_at end desc nulls last,
+     case when v_sort = 'post' then m.last_post_at end desc nulls last,
+     case when v_sort = 'posts' then m.post_count end desc,
+     case when v_sort = 'points' then m.points end desc,
+     case when v_sort = 'joined_old' then m.created_at end asc,
+     m.created_at desc
+   limit least(greatest(coalesce(p_limit, 30), 1), 100)
+  offset greatest(coalesce(p_offset, 0), 0);
+end $$;
+revoke all on function public.admin_list_members(text, text, int, int) from public, anon, authenticated;
+grant execute on function public.admin_list_members(text, text, int, int) to authenticated;
+
+-- ===== 032 =====
+-- 032: 관리자 회원관리 — 회원별 '좋아요 누른 개수' 표시 + 좋아요 많은 순 정렬
+-- (031 을 먼저 실행한 뒤 실행. 여러 번 실행해도 안전)
+
+-- 관리자 회원 목록 (좋아요 누른 개수 추가)
+drop function if exists public.admin_list_members(text, text, int, int);
+create function public.admin_list_members(
+  p_query text default null, p_sort text default 'seen', p_limit int default 30, p_offset int default 0)
+returns table (
+  id uuid, nickname text, real_name text, email text, member_type text, points int, is_admin boolean,
+  created_at timestamptz, last_seen_at timestamptz, login_streak int, last_login_bonus date,
+  post_count bigint, comment_count bigint, like_count bigint, last_post_at timestamptz, reported_count bigint, total_count bigint)
+language plpgsql stable security definer set search_path = public, auth as $$
+#variable_conflict use_column
+declare
+  v_q text := nullif(btrim(coalesce(p_query, '')), '');
+  v_sort text := case when p_sort in ('seen', 'joined', 'joined_old', 'post', 'posts', 'likes', 'points') then p_sort else 'seen' end;
+begin
+  if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  if v_q is not null then v_q := replace(replace(replace(left(v_q, 40), '\', '\\'), '%', '\%'), '_', '\_'); end if;
+  return query
+  with m as (
+    select p.id, p.nickname, p.name as real_name, u.email::text as email, p.member_type, p.points, p.is_admin,
+           p.created_at, p.last_seen_at, p.login_streak, p.last_login_bonus,
+           coalesce(pp.cnt, 0) as post_count, coalesce(cc.cnt, 0) as comment_count, coalesce(lk.cnt, 0) as like_count, pp.last_at as last_post_at,
+           coalesce(rr.cnt, 0) as reported_count
+      from public.profiles p
+      join auth.users u on u.id = p.id
+      left join (select author_id, count(*) cnt, max(created_at) last_at from public.posts group by author_id) pp on pp.author_id = p.id
+      left join (select author_id, count(*) cnt from public.comments group by author_id) cc on cc.author_id = p.id
+      left join (select user_id, count(*) cnt from public.likes group by user_id) lk on lk.user_id = p.id
+      left join (select po.author_id, count(*) cnt from public.reports r join public.posts po on po.id = r.post_id group by po.author_id) rr on rr.author_id = p.id
+     where p.onboarded
+       and (v_q is null or p.nickname ilike '%' || v_q || '%' or p.name ilike '%' || v_q || '%' or u.email ilike '%' || v_q || '%'))
+  select m.id, m.nickname, m.real_name, m.email, m.member_type, m.points, m.is_admin, m.created_at, m.last_seen_at,
+         m.login_streak, m.last_login_bonus, m.post_count, m.comment_count, m.like_count, m.last_post_at, m.reported_count,
+         count(*) over () as total_count
+    from m
+   order by
+     case when v_sort = 'seen' then m.last_seen_at end desc nulls last,
+     case when v_sort = 'post' then m.last_post_at end desc nulls last,
+     case when v_sort = 'posts' then m.post_count end desc,
+     case when v_sort = 'likes' then m.like_count end desc,
+     case when v_sort = 'points' then m.points end desc,
+     case when v_sort = 'joined_old' then m.created_at end asc,
+     m.created_at desc
+   limit least(greatest(coalesce(p_limit, 30), 1), 100)
+  offset greatest(coalesce(p_offset, 0), 0);
+end $$;
+revoke all on function public.admin_list_members(text, text, int, int) from public, anon, authenticated;
+grant execute on function public.admin_list_members(text, text, int, int) to authenticated;
+
+-- ===== 033 =====
+-- 033: 관리자 회원관리 — 회원 아바타(그림) 함께 내려주기
+-- (032 를 먼저 실행한 뒤 실행. 여러 번 실행해도 안전)
+
+-- 관리자 회원 목록 (아바타 추가)
+drop function if exists public.admin_list_members(text, text, int, int);
+create function public.admin_list_members(
+  p_query text default null, p_sort text default 'seen', p_limit int default 30, p_offset int default 0)
+returns table (
+  id uuid, nickname text, real_name text, email text, member_type text, points int, is_admin boolean,
+  created_at timestamptz, last_seen_at timestamptz, login_streak int, last_login_bonus date, avatar jsonb,
+  post_count bigint, comment_count bigint, like_count bigint, last_post_at timestamptz, reported_count bigint, total_count bigint)
+language plpgsql stable security definer set search_path = public, auth as $$
+#variable_conflict use_column
+declare
+  v_q text := nullif(btrim(coalesce(p_query, '')), '');
+  v_sort text := case when p_sort in ('seen', 'joined', 'joined_old', 'post', 'posts', 'likes', 'points') then p_sort else 'seen' end;
+begin
+  if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  if v_q is not null then v_q := replace(replace(replace(left(v_q, 40), '\', '\\'), '%', '\%'), '_', '\_'); end if;
+  return query
+  with m as (
+    select p.id, p.nickname, p.name as real_name, u.email::text as email, p.member_type, p.points, p.is_admin,
+           p.created_at, p.last_seen_at, p.login_streak, p.last_login_bonus, p.avatar,
+           coalesce(pp.cnt, 0) as post_count, coalesce(cc.cnt, 0) as comment_count, coalesce(lk.cnt, 0) as like_count, pp.last_at as last_post_at,
+           coalesce(rr.cnt, 0) as reported_count
+      from public.profiles p
+      join auth.users u on u.id = p.id
+      left join (select author_id, count(*) cnt, max(created_at) last_at from public.posts group by author_id) pp on pp.author_id = p.id
+      left join (select author_id, count(*) cnt from public.comments group by author_id) cc on cc.author_id = p.id
+      left join (select user_id, count(*) cnt from public.likes group by user_id) lk on lk.user_id = p.id
+      left join (select po.author_id, count(*) cnt from public.reports r join public.posts po on po.id = r.post_id group by po.author_id) rr on rr.author_id = p.id
+     where p.onboarded
+       and (v_q is null or p.nickname ilike '%' || v_q || '%' or p.name ilike '%' || v_q || '%' or u.email ilike '%' || v_q || '%'))
+  select m.id, m.nickname, m.real_name, m.email, m.member_type, m.points, m.is_admin, m.created_at, m.last_seen_at,
+         m.login_streak, m.last_login_bonus, m.avatar, m.post_count, m.comment_count, m.like_count, m.last_post_at, m.reported_count,
+         count(*) over () as total_count
+    from m
+   order by
+     case when v_sort = 'seen' then m.last_seen_at end desc nulls last,
+     case when v_sort = 'post' then m.last_post_at end desc nulls last,
+     case when v_sort = 'posts' then m.post_count end desc,
+     case when v_sort = 'likes' then m.like_count end desc,
+     case when v_sort = 'points' then m.points end desc,
+     case when v_sort = 'joined_old' then m.created_at end asc,
+     m.created_at desc
+   limit least(greatest(coalesce(p_limit, 30), 1), 100)
+  offset greatest(coalesce(p_offset, 0), 0);
+end $$;
+revoke all on function public.admin_list_members(text, text, int, int) from public, anon, authenticated;
+grant execute on function public.admin_list_members(text, text, int, int) to authenticated;
+
+-- ===== 034 =====
+-- 034: 관리자 회원관리 — ① 회원 추천 횟수 ② 최종 방문 기록이 없던 회원은 "다른 활동 기록"으로 추정해서 표시
+-- (033 을 먼저 실행한 뒤 실행. 여러 번 실행해도 안전)
+
+-- 관리자 회원 목록 (추천 횟수 · 방문 추정 추가)
+drop function if exists public.admin_list_members(text, text, int, int);
+create function public.admin_list_members(
+  p_query text default null, p_sort text default 'seen', p_limit int default 30, p_offset int default 0)
+returns table (
+  id uuid, nickname text, real_name text, email text, member_type text, points int, is_admin boolean,
+  created_at timestamptz, last_seen_at timestamptz, login_streak int, last_login_bonus date, avatar jsonb,
+  post_count bigint, comment_count bigint, like_count bigint, last_post_at timestamptz, reported_count bigint,
+  referral_count bigint, seen_estimated boolean, total_count bigint)
+language plpgsql stable security definer set search_path = public, auth as $$
+#variable_conflict use_column
+declare
+  v_q text := nullif(btrim(coalesce(p_query, '')), '');
+  v_sort text := case when p_sort in ('seen', 'joined', 'joined_old', 'post', 'posts', 'likes', 'refs', 'points') then p_sort else 'seen' end;
+begin
+  if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  if v_q is not null then v_q := replace(replace(replace(left(v_q, 40), '\', '\\'), '%', '\%'), '_', '\_'); end if;
+  return query
+  with m as (
+    select p.id, p.nickname, p.name as real_name, u.email::text as email, p.member_type, p.points, p.is_admin,
+           p.created_at,
+           coalesce(p.last_seen_at, greatest((p.last_login_bonus::timestamp at time zone 'Asia/Seoul'), pp.last_at, cc.last_at, lk.last_at)) as last_seen_at,
+           (p.last_seen_at is null) as seen_estimated,
+           p.login_streak, p.last_login_bonus, p.avatar, coalesce(rf.cnt, 0) as referral_count,
+           coalesce(pp.cnt, 0) as post_count, coalesce(cc.cnt, 0) as comment_count, coalesce(lk.cnt, 0) as like_count, pp.last_at as last_post_at,
+           coalesce(rr.cnt, 0) as reported_count
+      from public.profiles p
+      join auth.users u on u.id = p.id
+      left join (select author_id, count(*) cnt, max(created_at) last_at from public.posts group by author_id) pp on pp.author_id = p.id
+      left join (select author_id, count(*) cnt, max(created_at) last_at from public.comments group by author_id) cc on cc.author_id = p.id
+      left join (select user_id, count(*) cnt, max(created_at) last_at from public.likes group by user_id) lk on lk.user_id = p.id
+      left join (select referrer_id, count(*) cnt from public.referrals group by referrer_id) rf on rf.referrer_id = p.id
+      left join (select po.author_id, count(*) cnt from public.reports r join public.posts po on po.id = r.post_id group by po.author_id) rr on rr.author_id = p.id
+     where p.onboarded
+       and (v_q is null or p.nickname ilike '%' || v_q || '%' or p.name ilike '%' || v_q || '%' or u.email ilike '%' || v_q || '%'))
+  select m.id, m.nickname, m.real_name, m.email, m.member_type, m.points, m.is_admin, m.created_at, m.last_seen_at,
+         m.login_streak, m.last_login_bonus, m.avatar, m.post_count, m.comment_count, m.like_count, m.last_post_at, m.reported_count,
+         m.referral_count, (m.seen_estimated and m.last_seen_at is not null) as seen_estimated,
+         count(*) over () as total_count
+    from m
+   order by
+     case when v_sort = 'seen' then m.last_seen_at end desc nulls last,
+     case when v_sort = 'post' then m.last_post_at end desc nulls last,
+     case when v_sort = 'posts' then m.post_count end desc,
+     case when v_sort = 'likes' then m.like_count end desc,
+     case when v_sort = 'refs' then m.referral_count end desc,
+     case when v_sort = 'points' then m.points end desc,
+     case when v_sort = 'joined_old' then m.created_at end asc,
+     m.created_at desc
+   limit least(greatest(coalesce(p_limit, 30), 1), 100)
+  offset greatest(coalesce(p_offset, 0), 0);
+end $$;
+revoke all on function public.admin_list_members(text, text, int, int) from public, anon, authenticated;
+grant execute on function public.admin_list_members(text, text, int, int) to authenticated;
+
+-- ===== 035 =====
+-- 035: 관리자 회원관리 — 아바타를 "꾸미기에서 저장한 아바타"(user_avatars) 우선으로, 없으면 프로필 아바타로 내려주기
+-- (034 를 먼저 실행한 뒤 실행. 여러 번 실행해도 안전)
+
+-- 관리자 회원 목록 (아바타 정확도 개선)
+drop function if exists public.admin_list_members(text, text, int, int);
+create function public.admin_list_members(
+  p_query text default null, p_sort text default 'seen', p_limit int default 30, p_offset int default 0)
+returns table (
+  id uuid, nickname text, real_name text, email text, member_type text, points int, is_admin boolean,
+  created_at timestamptz, last_seen_at timestamptz, login_streak int, last_login_bonus date, avatar jsonb,
+  post_count bigint, comment_count bigint, like_count bigint, last_post_at timestamptz, reported_count bigint,
+  referral_count bigint, seen_estimated boolean, total_count bigint)
+language plpgsql stable security definer set search_path = public, auth as $$
+#variable_conflict use_column
+declare
+  v_q text := nullif(btrim(coalesce(p_query, '')), '');
+  v_sort text := case when p_sort in ('seen', 'joined', 'joined_old', 'post', 'posts', 'likes', 'refs', 'points') then p_sort else 'seen' end;
+begin
+  if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  if v_q is not null then v_q := replace(replace(replace(left(v_q, 40), '\', '\\'), '%', '\%'), '_', '\_'); end if;
+  return query
+  with m as (
+    select p.id, p.nickname, p.name as real_name, u.email::text as email, p.member_type, p.points, p.is_admin,
+           p.created_at,
+           coalesce(p.last_seen_at, greatest((p.last_login_bonus::timestamp at time zone 'Asia/Seoul'), pp.last_at, cc.last_at, lk.last_at)) as last_seen_at,
+           (p.last_seen_at is null) as seen_estimated,
+           p.login_streak, p.last_login_bonus, coalesce(ua.state, p.avatar) as avatar, coalesce(rf.cnt, 0) as referral_count,
+           coalesce(pp.cnt, 0) as post_count, coalesce(cc.cnt, 0) as comment_count, coalesce(lk.cnt, 0) as like_count, pp.last_at as last_post_at,
+           coalesce(rr.cnt, 0) as reported_count
+      from public.profiles p
+      join auth.users u on u.id = p.id
+      left join (select author_id, count(*) cnt, max(created_at) last_at from public.posts group by author_id) pp on pp.author_id = p.id
+      left join (select author_id, count(*) cnt, max(created_at) last_at from public.comments group by author_id) cc on cc.author_id = p.id
+      left join (select user_id, count(*) cnt, max(created_at) last_at from public.likes group by user_id) lk on lk.user_id = p.id
+      left join public.user_avatars ua on ua.user_id = p.id
+      left join (select referrer_id, count(*) cnt from public.referrals group by referrer_id) rf on rf.referrer_id = p.id
+      left join (select po.author_id, count(*) cnt from public.reports r join public.posts po on po.id = r.post_id group by po.author_id) rr on rr.author_id = p.id
+     where p.onboarded
+       and (v_q is null or p.nickname ilike '%' || v_q || '%' or p.name ilike '%' || v_q || '%' or u.email ilike '%' || v_q || '%'))
+  select m.id, m.nickname, m.real_name, m.email, m.member_type, m.points, m.is_admin, m.created_at, m.last_seen_at,
+         m.login_streak, m.last_login_bonus, m.avatar, m.post_count, m.comment_count, m.like_count, m.last_post_at, m.reported_count,
+         m.referral_count, (m.seen_estimated and m.last_seen_at is not null) as seen_estimated,
+         count(*) over () as total_count
+    from m
+   order by
+     case when v_sort = 'seen' then m.last_seen_at end desc nulls last,
+     case when v_sort = 'post' then m.last_post_at end desc nulls last,
+     case when v_sort = 'posts' then m.post_count end desc,
+     case when v_sort = 'likes' then m.like_count end desc,
+     case when v_sort = 'refs' then m.referral_count end desc,
+     case when v_sort = 'points' then m.points end desc,
+     case when v_sort = 'joined_old' then m.created_at end asc,
+     m.created_at desc
+   limit least(greatest(coalesce(p_limit, 30), 1), 100)
+  offset greatest(coalesce(p_offset, 0), 0);
+end $$;
+revoke all on function public.admin_list_members(text, text, int, int) from public, anon, authenticated;
+grant execute on function public.admin_list_members(text, text, int, int) to authenticated;
+
+-- ===== 036 =====
+--  - _gift_random_part: 미리 정해 둔 파츠가 있으면 "그걸" 지급해요 (팝업에서 본 아이템 = 받는 아이템)
+-- 여러 번 실행해도 안전해요. (035 다음에 실행 / 030 이 먼저 실행돼 있어야 해요)
+-- ============================================================
+
+alter table public.profiles add column if not exists next_gift text;
+
+-- 1) 아직 없는 유료 파츠 중 하나 고르기 (내부용)
+create or replace function public._pick_gift(p_user uuid)
+returns text language sql security definer set search_path = public as $$
+  select i.id from public.avatar_items i
+   where i.price > 0
+     and not exists (select 1 from public.user_items u where u.user_id = p_user and u.item_id = i.id)
+   order by random() limit 1;
+$$;
+revoke all on function public._pick_gift(uuid) from public, anon, authenticated;
+
+-- 2) 팝업용: 내가 받을 아이템 id (내 것만, 로그인 필요)
+create or replace function public.get_next_gift()
+returns text language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); v_item text;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  select next_gift into v_item from public.profiles where id = v_uid;
+  if v_item is not null and (
+       not exists (select 1 from public.avatar_items where id = v_item and price > 0)
+       or exists (select 1 from public.user_items where user_id = v_uid and item_id = v_item)) then
+    v_item := null;   -- 사라졌거나 이미 가진 파츠면 다시 정해요
+  end if;
+  if v_item is null then
+    v_item := public._pick_gift(v_uid);
+    update public.profiles set next_gift = v_item where id = v_uid;
+  end if;
+  return v_item;   -- 유료 파츠를 다 가졌으면 null
+end $$;
+revoke all on function public.get_next_gift() from public, anon, authenticated;
+grant execute on function public.get_next_gift() to authenticated;
+
+-- 3) 실제 지급: 미리 정해 둔 파츠 우선 (030 의 함수를 이어서 교체)
+create or replace function public._gift_random_part(p_user uuid)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_item text;
+begin
+  select next_gift into v_item from public.profiles where id = p_user;
+  if v_item is not null and (
+       not exists (select 1 from public.avatar_items where id = v_item and price > 0)
+       or exists (select 1 from public.user_items where user_id = p_user and item_id = v_item)) then
+    v_item := null;
+  end if;
+  if v_item is null then v_item := public._pick_gift(p_user); end if;
+  if v_item is null then return null; end if;   -- 유료 파츠를 이미 다 가진 경우
+  insert into public.user_items (user_id, item_id) values (p_user, v_item) on conflict do nothing;
+  update public.profiles set pending_gifts = array_append(pending_gifts, v_item), next_gift = null where id = p_user;
+  return v_item;
+end $$;
+revoke all on function public._gift_random_part(uuid) from public, anon, authenticated;
+
+-- ===== 037 =====
+create or replace function public.get_next_gift()
+returns text language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); v_old text; v_item text;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  select next_gift into v_old from public.profiles where id = v_uid;
+  select i.id into v_item from public.avatar_items i
+   where i.price > 0
+     and i.id is distinct from v_old   -- 방금 본 것과 다른 걸 우선
+     and not exists (select 1 from public.user_items u where u.user_id = v_uid and u.item_id = i.id)
+   order by random() limit 1;
+  if v_item is null then v_item := public._pick_gift(v_uid); end if;   -- 후보가 하나뿐이면 그대로
+  update public.profiles set next_gift = v_item where id = v_uid;
+  return v_item;   -- 유료 파츠를 다 가졌으면 null
+end $$;
+revoke all on function public.get_next_gift() from public, anon, authenticated;
+grant execute on function public.get_next_gift() to authenticated;
+
+-- ===== 038 =====
+alter table public.profiles add column if not exists next_gift_at timestamptz;
+alter table public.referrals add column if not exists gift_item text;
+
+-- 예전에 가입한 추천(보상 전)은 예전 규칙 유지: 이 칸을 "처음 만들 때만" 표시해 둬요
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'referrals' and column_name = 'gift_legacy') then
+    alter table public.referrals add column gift_legacy boolean not null default false;
+    update public.referrals set gift_legacy = true where rewarded_at is null;
+  end if;
+end $$;
+
+-- 1) 팝업에 보여 줄 때마다 새 랜덤 아이템 + 보여 준 시각 기록
+create or replace function public.get_next_gift()
+returns text language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); v_old text; v_item text;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  select next_gift into v_old from public.profiles where id = v_uid;
+  select i.id into v_item from public.avatar_items i
+   where i.price > 0
+     and i.id is distinct from v_old
+     and not exists (select 1 from public.user_items u where u.user_id = v_uid and u.item_id = i.id)
+   order by random() limit 1;
+  if v_item is null then v_item := public._pick_gift(v_uid); end if;
+  update public.profiles set next_gift = v_item, next_gift_at = case when v_item is null then null else now() end where id = v_uid;
+  return v_item;
+end $$;
+revoke all on function public.get_next_gift() from public, anon, authenticated;
+grant execute on function public.get_next_gift() to authenticated;
+
+-- 2) 추천이 등록되는 순간: 추천인이 24시간 안에 팝업에서 본 아이템을 붙여 둬요
+create or replace function public._referral_attach_gift()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  select p.next_gift into new.gift_item
+    from public.profiles p
+   where p.id = new.referrer_id
+     and p.next_gift is not null
+     and p.next_gift_at >= now() - interval '24 hours';
+  return new;   -- 조건이 안 맞으면 gift_item 은 비어 있어요
+end $$;
+revoke all on function public._referral_attach_gift() from public, anon, authenticated;
+drop trigger if exists referral_attach_gift on public.referrals;
+create trigger referral_attach_gift before insert on public.referrals
+  for each row execute function public._referral_attach_gift();
+
+-- 3) 실제 지급 (내부용): 지정한 파츠. 이미 가졌거나 없어졌으면 다른 랜덤 파츠
+create or replace function public._grant_gift(p_user uuid, p_item text)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_item text := p_item;
+begin
+  if v_item is not null and (
+       not exists (select 1 from public.avatar_items where id = v_item and price > 0)
+       or exists (select 1 from public.user_items where user_id = p_user and item_id = v_item)) then
+    v_item := null;
+  end if;
+  if v_item is null then v_item := public._pick_gift(p_user); end if;
+  if v_item is null then return null; end if;   -- 유료 파츠를 이미 다 가진 경우
+  insert into public.user_items (user_id, item_id) values (p_user, v_item) on conflict do nothing;
+  update public.profiles set pending_gifts = array_append(pending_gifts, v_item), next_gift = null, next_gift_at = null where id = p_user;
+  return v_item;
+end $$;
+revoke all on function public._grant_gift(uuid, text) from public, anon, authenticated;
+
+create or replace function public._gift_random_part(p_user uuid)
+returns text language sql security definer set search_path = public as $$
+  select public._grant_gift(p_user, null);
+$$;
+revoke all on function public._gift_random_part(uuid) from public, anon, authenticated;
+
+-- 4) 추천인 보상: 포인트(기존 그대로) + 붙어 있는 아이템 (예전 가입분은 랜덤)
+create or replace function public._pay_referrer(p_referred uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_ref uuid; v_gift text; v_legacy boolean;
+begin
+  update public.referrals set rewarded_at = now()
+   where referred_id = p_referred and rewarded_at is null
+  returning referrer_id, gift_item, gift_legacy into v_ref, v_gift, v_legacy;
+  if v_ref is not null then
+    perform public._add_points(v_ref, public.setting_int('referral_referrer_bonus', 1000), 'referral_referrer', p_referred);
+    if v_legacy then
+      perform public._grant_gift(v_ref, null);
+    elsif v_gift is not null then
+      perform public._grant_gift(v_ref, v_gift);
+    end if;
+  end if;
+end $$;
+revoke all on function public._pay_referrer(uuid) from public, anon, authenticated;
+
+-- ===== 039 =====
+
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'first_ad_gift_at') then
+    alter table public.profiles add column first_ad_gift_at timestamptz;
+    update public.profiles p set first_ad_gift_at = now() where exists (select 1 from public.posts x where x.author_id = p.id);   -- 예전에 광고를 올린 회원은 제외
+  end if;
+end $$;
+
+-- 조건이 모두 맞으면 1번만 지급 (내부용)
+create or replace function public._try_first_ad_gift(p_uid uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_id uuid;
+begin
+  update public.profiles set first_ad_gift_at = now()
+   where id = p_uid and first_ad_gift_at is null and extra_bonus_at is not null
+     and exists (select 1 from public.posts where author_id = p_uid)
+  returning id into v_id;
+  if v_id is not null then perform public._grant_gift(p_uid, null); end if;
+end $$;
+revoke all on function public._try_first_ad_gift(uuid) from public, anon, authenticated;
+
+create or replace function public._trg_first_ad_post()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform public._try_first_ad_gift(new.author_id);
+  return null;
+end $$;
+revoke all on function public._trg_first_ad_post() from public, anon, authenticated;
+drop trigger if exists first_ad_gift_on_post on public.posts;
+create trigger first_ad_gift_on_post after insert on public.posts
+  for each row execute function public._trg_first_ad_post();
+
+create or replace function public._trg_first_ad_profile()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform public._try_first_ad_gift(new.id);
+  return null;
+end $$;
+revoke all on function public._trg_first_ad_profile() from public, anon, authenticated;
+drop trigger if exists first_ad_gift_on_profile on public.profiles;
+create trigger first_ad_gift_on_profile after update of extra_bonus_at on public.profiles
+  for each row when (new.extra_bonus_at is not null and old.extra_bonus_at is distinct from new.extra_bonus_at)
+  execute function public._trg_first_ad_profile();
+
+-- ===== 040 =====
+-- ============================================================
+create or replace function public.touch_seen()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  update public.profiles set last_seen_at = now()
+   where id = auth.uid() and (last_seen_at is null or last_seen_at < now() - interval '4 minutes');
+end $$;
+revoke all on function public.touch_seen() from public, anon;
+grant execute on function public.touch_seen() to authenticated;
+
+-- ===== 041 =====
+create or replace function public.touch_seen()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  update public.profiles set last_seen_at = now()
+   where id = auth.uid() and (last_seen_at is null or last_seen_at < now() - interval '9 minutes');
+end $$;
+revoke all on function public.touch_seen() from public, anon;
+grant execute on function public.touch_seen() to authenticated;
+
+-- ===== 042 =====
+-- ============================================================
+-- 042: 광고 만료 알림
+--  · 노출 기간이 끝나기 3일 전에 "곧 만료돼요" 알림 (1번)
+--  · 노출 기간이 끝나는 당일(끝난 뒤 처음 앱을 열 때)에 "끌어올리기로 다시 올릴 수 있어요" 알림 (1번)
+--  · 끌어올리기로 다시 올리면 새 노출 기간이 시작되므로, 그 글의 안 읽은 만료 알림은 사라지고
+--    다음 만료 때 다시 알림이 와요 (글 하나당 "노출 기간 한 번"에 알림 종류별 1번)
+--  · 서버 비용 0: 따로 돌리는 프로그램이 없어요. 내가 앱을 열어 알림 개수를 불러올 때
+--    "내 글"만 한 번 살펴보고 필요한 알림을 만들어요 (앱 안 알림이라 열어야 보이니 결과는 똑같아요)
+--  · 알림 표는 이전처럼 잠겨 있어요(RLS). 남의 알림은 볼 수도 지울 수도 없어요
+-- 여러 번 실행해도 안전해요. (041 다음, 026·018 이후에 실행)
+-- ============================================================
+
+-- 0) 설정값 (코드 수정 없이 값만 바꾸면 돼요)
+insert into public.app_settings (key, value) values ('expire_warn_days', '3')
+  on conflict (key) do nothing;
+
+-- 1) 알림 종류에 만료 2가지 추가
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check
+  check (kind in ('like', 'comment', 'share', 'expire_soon', 'expire_today'));
+
+-- 2) "이 노출 기간에는 이미 알림을 보냈다" 기록 (읽거나 지워도 같은 알림이 또 오지 않게)
+create table if not exists public.post_expiry_notified (
+  post_id  uuid not null references public.posts(id) on delete cascade,
+  kind     text not null check (kind in ('expire_soon', 'expire_today')),
+  cycle_at timestamptz not null,           -- 그 노출 기간의 시작 시각 (등록 또는 마지막 끌어올림)
+  primary key (post_id, kind, cycle_at)
+);
+alter table public.post_expiry_notified enable row level security;
+revoke all on public.post_expiry_notified from anon, authenticated;   -- 정책도 권한도 없음 = 직접 접근 전부 차단
+
+-- 3) 내 글의 만료 알림 만들기 (내부 함수: 아무에게도 grant 안 함)
+create or replace function public._make_expiry_notices(p_uid uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_days int := greatest(public.setting_int('post_expire_days', 10), 1);
+  v_warn int := least(greatest(public.setting_int('expire_warn_days', 3), 1), v_days);
+  r record;
+  v_kind text;
+begin
+  for r in
+    select p.id, coalesce(p.bumped_at, p.created_at) as cycle_at
+      from public.posts p
+     where p.author_id = p_uid and p.status = 'active'
+       -- 만료 3일 전 ~ 만료 후 7일까지만 대상 (아주 오래전에 끝난 글은 알리지 않아요)
+       and coalesce(p.bumped_at, p.created_at) <= now() - make_interval(days => v_days - v_warn)
+       and coalesce(p.bumped_at, p.created_at) >  now() - make_interval(days => v_days + 7)
+     limit 50
+  loop
+    v_kind := case when r.cycle_at + make_interval(days => v_days) <= now() then 'expire_today' else 'expire_soon' end;
+    insert into public.post_expiry_notified (post_id, kind, cycle_at) values (r.id, v_kind, r.cycle_at)
+      on conflict do nothing;
+    if found then   -- 이 노출 기간에 처음 만드는 알림일 때만
+      insert into public.notifications (user_id, kind, post_id) values (p_uid, v_kind, r.id)
+        on conflict (user_id, kind, post_id) where read_at is null
+        do update set updated_at = now();
+    end if;
+  end loop;
+end $$;
+revoke all on function public._make_expiry_notices(uuid) from public, anon, authenticated;
+
+-- 4) 끌어올려서 새 노출 기간이 시작되면, 그 글의 "안 읽은" 만료 알림은 필요 없으니 치워요
+create or replace function public._trg_clear_expiry_notices()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.notifications
+   where post_id = new.id and kind in ('expire_soon', 'expire_today') and read_at is null;
+  return null;
+end $$;
+revoke all on function public._trg_clear_expiry_notices() from public, anon, authenticated;
+drop trigger if exists posts_clear_expiry_notices on public.posts;
+create trigger posts_clear_expiry_notices after update of bumped_at on public.posts
+  for each row when (new.bumped_at is distinct from old.bumped_at)
+  execute function public._trg_clear_expiry_notices();
+
+-- 5) 알림 목록: 부르기 전에 만료 알림을 먼저 만들고, 화면에 "언제 끝나는지"도 같이 보내요
+create or replace function public.get_notifications(p_limit int default 30)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_days int := greatest(public.setting_int('post_expire_days', 10), 1);
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  perform public._make_expiry_notices(v_uid);
+  if random() < 0.05 then   -- 읽은 지 30일 지난 알림은 가끔 정리 (저장공간 절약)
+    delete from public.notifications where user_id = v_uid and read_at is not null and read_at < now() - interval '30 days';
+  end if;
+  return json_build_object(
+    'unread', (select coalesce(sum(1), 0) from public.notifications where user_id = v_uid and read_at is null),
+    'items', coalesce((select json_agg(x) from (
+        select n.id, n.kind, n.post_id, n.count, n.updated_at, (n.read_at is not null) as read, left(p.content, 80) as content,
+               coalesce(p.bumped_at, p.created_at) + make_interval(days => v_days) as expires_at
+          from public.notifications n join public.posts p on p.id = n.post_id
+         where n.user_id = v_uid
+         order by n.updated_at desc limit least(greatest(coalesce(p_limit, 30), 1), 50)) x), '[]'::json));
+end $$;
+revoke all on function public.get_notifications(int) from public, anon, authenticated;
+grant execute on function public.get_notifications(int) to authenticated;
