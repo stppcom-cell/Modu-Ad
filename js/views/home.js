@@ -5,6 +5,7 @@
 import { h, add, fill, icon, debounce, clear, svgEl, fmtNum, toast, confirmDialog } from '../lib/dom.js';
 import { state, on } from '../state.js';
 import { getFeed, getHomeSections, logSearch, getNotifications, adminDeleteSearchTerm } from '../services/api.js';
+import { adminButton } from '../components/adminButton.js';
 import { showProfileBonusPopup } from '../components/profileBonusPopup.js';
 import { postCard } from '../components/postCard.js';
 import { tabbar } from '../components/tabbar.js';
@@ -63,6 +64,7 @@ export async function render({ query } = {}) {
     fill(head,
       h('span', { class: 'brand' }, svgEl(appLogo(36)), h('span', null, h('b', { class: 'brand-name' }, '참말로유'), h('small', { class: 'brand-sub' }, '누구나 무료광고'))),
       state.profile ? h('button', { class: 'icon-btn bell', 'aria-label': '알림', onclick: () => go('/notifications') }, icon('bell', 24), state.unread > 0 ? h('i', { class: 'bell-dot' }, state.unread > 9 ? '9+' : String(state.unread)) : '') : '',
+      adminButton(),
       state.profile
         ? h('button', { class: 'avatar-btn', 'aria-label': '마이 페이지', onclick: () => go('/me') }, avatarFull(state.profile.avatar, 46, '#d8e5f4'))
         : h('button', { class: 'btn primary small', onclick: () => go('/login') }, '로그인'));

@@ -7,6 +7,7 @@ import { state, on } from '../state.js';
 import { go, currentPath, render as rerender } from '../router.js';
 import { pickRegion } from './regionPicker.js';
 import { loadRegions, regionLabel } from '../lib/regions.js';
+import { adminButton } from './adminButton.js';
 import { avatarFull } from './avatarView.js';
 import { getNotifications, logSearch } from '../services/api.js';
 
@@ -45,7 +46,7 @@ export function mountWebHeader(el) {
   const navBox = h('nav', { class: 'wh-nav', 'aria-label': '메인 메뉴' });
   const right = h('div', { class: 'wh-right' });
   const brand = h('button', { class: 'wh-brand', 'aria-label': '참말로유 홈으로', onclick: () => go('/home') },
-    svgEl(appLogo(40)), h('span', null, h('b', { class: 'brand-name' }, '참말로유'), h('small', null, '누구나 무료광고!')));
+    svgEl(appLogo(40)), h('span', null, h('b', { class: 'brand-name' }, '참말로유'), h('small', null, '누구나 무료광고')));
   el.append(brand, regionBtn, h('div', { class: 'wh-search' }, h('span', { class: 's-icon' }, icon('search', 18)), search), navBox, right);
 
   let fetchedUnread = false;
@@ -63,6 +64,7 @@ export function mountWebHeader(el) {
       return h('button', { class: `wh-item ${path === it.path ? 'on' : ''}`, 'aria-label': it.label, onclick: () => go(it.path) }, icon(it.icon, 24), badge, h('span', null, it.label));
     }));
     fill(right,
+      adminButton(),
       state.profile
         ? h('button', { class: 'avatar-btn', 'aria-label': '마이 페이지', onclick: () => go('/me') }, avatarFull(state.profile.avatar, 46, '#d8e5f4'))
         : h('button', { class: 'btn ghost small', onclick: () => go('/login') }, '로그인'),

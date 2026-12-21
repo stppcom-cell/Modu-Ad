@@ -151,6 +151,10 @@
 .nudge .btn { justify-self: start; margin-top: 4px; }
 .home-nudge { padding: 0 16px; }
 .bell { position: relative; margin-left: auto; margin-right: 6px; }
+/* 관리자 바로가기 (관리자에게만 보임) */
+.admin-btn { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px 0 6px; margin-right: 8px; border-radius: 99px; background: #e7f6ee; border: 1.5px solid #9bd8b8; color: #1f7a4a; font: 800 12px/1 sans-serif; text-decoration: none; flex: none; white-space: nowrap; }
+.admin-btn svg { width: 22px; height: 22px; }
+.admin-btn:active { background: #d3eee0; }
 .bell-dot { position: absolute; top: 0; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: #ef4444; color: #fff; font: 800 10px/16px sans-serif; text-align: center; font-style: normal; }
 .notif-list { padding: 8px 0 24px; }
 .notif { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: #fff; padding: 14px 16px; text-align: left; }
