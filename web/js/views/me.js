@@ -1,7 +1,8 @@
 // 마이: 내 프로필 화면 (하늘색 배경 + 아바타 + 4개 바로가기 + 메뉴 목록)
 // 프로필 수정 창은 components/profileEdit.js, 장식 그림은 components/meDecor.js, 아이콘은 lib/menuIcons.js 에 있어요.
-import { h, fill, icon, toast, openSheet, confirmDialog, timeAgo } from '../lib/dom.js';
+import { h, fill, icon, toast, openSheet, confirmDialog, timeAgo, fmtNum } from '../lib/dom.js';
 import { splitPost } from '../lib/content.js';
+import { currentStreak } from '../lib/points.js';
 import { photoImg } from '../services/storage.js';
 import { state } from '../state.js';
 import { listMyPosts } from '../services/api.js';
@@ -36,18 +37,17 @@ function openMyPosts() {
   }).catch((e) => fill(body, h('p', { class: 'muted small', style: { padding: '18px 4px' } }, friendlyError(e))));
 }
 
-/** 톱니바퀴: 알림 설정 / 로그아웃 */
-function openSettings() {
-  const body = h('div', { class: 'sheet-body' },
-    h('div', { class: 'menu card flat' },
-      h('button', { onclick: () => { ctl.close(); editProfile(); } }, '알림 설정 (프로필 수정에서 바꿔요)', icon('chevronRight', 18)),
-      h('button', { onclick: async () => { ctl.close(); await signOut(); go('/login', { replace: true }); } }, '로그아웃')));
-  const ctl = openSheet(body, { title: '설정' });
+/** 로그아웃: 확인 후 로그아웃하고 둘러보기(홈)로 가요. 홈은 로그인 없이 볼 수 있어서 가입 화면으로 쫓겨나지 않아요 */
+async function logout() {
+  if (!(await confirmDialog('로그아웃 할까요?', { okText: '로그아웃' }))) return;
+  try { await signOut(); } catch (e) { toast(friendlyError(e)); return; }
+  go('/home', { replace: true });
 }
 
 export async function render({ query } = {}) {
   await loadRegions();
   const p = state.profile;
+  const postCount = h('b', null, '–');
 
   const tile = (ico, label, onclick, href) => (href
     ? h('a', { class: 'me-tile', href }, menuIcon(ico, 46), h('span', { class: 'lbrow' }, h('span', { class: 'lb' }, label), icon('chevronRight', 16)))
@@ -59,31 +59,35 @@ export async function render({ query } = {}) {
   const root = h('main', { class: 'page me2' },
     skyDecor(),
     h('div', { class: 'me2-top' },
-      h('button', { class: 'me2-round', 'aria-label': '뒤로', onclick: () => go('/home') }, icon('back', 22)),
-      h('button', { class: 'me2-round', 'aria-label': '설정', onclick: openSettings }, menuIcon('gear', 24))),
+      h('button', { class: 'me2-round', 'aria-label': '뒤로', onclick: () => go('/home') }, icon('back', 22))),
     h('div', { class: 'me2-profile' },
       h('div', { class: 'me2-av' },
         h('div', { class: 'me2-frame' }, avatarFull(p.avatar, 150, 'transparent')),
         h('button', { class: 'cam', 'aria-label': '아바타 꾸미기', onclick: () => go('/avatar') }, icon('camera', 16))),
-      h('div', { class: 'me2-name' }, p.nickname, h('button', { 'aria-label': '프로필 수정', onclick: editProfile }, icon('edit', 17))),
-      h('p', { class: 'me2-region' }, regionFull(p.region_code))),
+      h('div', { class: 'me2-info' },
+        h('div', { class: 'me2-name' }, p.nickname, h('button', { 'aria-label': '프로필 수정', onclick: editProfile }, icon('edit', 17))),
+        h('p', { class: 'me2-region' }, regionFull(p.region_code)),
+        h('div', { class: 'me2-stats' },
+          h('button', { class: 'st', onclick: openMyPosts, 'aria-label': '내 광고 보기' }, menuIcon('star', 30), h('span', { class: 'tx' }, postCount, h('small', null, '내 광고'))),
+          h('div', { class: 'st' }, menuIcon('coin', 30), h('span', { class: 'tx' }, h('b', null, p.is_admin ? '무제한' : `${fmtNum(p.points)}P`), h('small', null, '보유 포인트'))),
+          h('div', { class: 'st' }, menuIcon('heart', 30), h('span', { class: 'tx' }, h('b', null, `${currentStreak(p)}일`), h('small', null, '연속 출석'))))),
+      h('div', { class: 'me2-hero', 'aria-hidden': 'true' }, avatarFull(p.avatar, 210, 'transparent'))),
     h('div', { class: 'me2-tiles' },
       tile('shirt', '아바타 꾸미기', () => go('/avatar')),
       tile('coins', '포인트 / 친구추천', () => go('/rewards')),
       tile('userEdit', '프로필 수정', editProfile),
       p.is_admin ? tile('shield', '관리자 페이지', null, 'admin/index.html') : ''),
     h('div', { class: 'me2-list' },
-      row('megaphone', '내 광고', { onclick: openMyPosts }),
+      row('logout', '로그아웃', { onclick: logout }),
       row('lock', '개인정보처리방침', { href: 'privacy.html' }),
-      row('info', '이용약관', { href: 'terms.html' }),
-      row('doc', '계정 삭제 안내', { href: 'delete-account.html' }),
-      row('trash', '계정 삭제', { onclick: withdraw }),
-      row('exit', '회원 탈퇴', { onclick: withdraw, danger: true })),
+      row('doc', '이용약관', { href: 'terms.html' }),
+      row('info', '계정 삭제 안내', { href: 'delete-account.html' }),
+      row('exit', '계정 삭제 (회원 탈퇴)', { onclick: withdraw, danger: true })),
     h('div', { class: 'me2-foot' },
-      h('div', { class: 'brand-line' }, h('i'), h('b', null, '참말로유'), h('i')),
-      h('span', null, '누구나 무료광고')),
+      h('div', { class: 'brand-line' }, h('i'), h('b', null, '참말로유'), h('em', null, '|'), h('span', null, '누구나 무료광고'), h('i'))),
     hillsDecor(),
     tabbar('me'));
+  listMyPosts().then((rows) => { postCount.textContent = String(rows.length); }).catch(() => { postCount.textContent = '0'; });
   if (query?.edit) setTimeout(editProfile, 150);   // 가입 직후 팝업의 "지금 입력하기"
   return { el: root };
 }

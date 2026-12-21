@@ -51,7 +51,7 @@ export function setupNativeDeepLinks() {
 }
 
 export async function signOut() {
-  await sb().auth.signOut();
+  await sb().auth.signOut({ scope: 'local' });   // 이 기기에서만 로그아웃 (폰 앱·다른 브라우저 로그인은 그대로)
   state.profile = null;
   state.homeCache = null;
 }

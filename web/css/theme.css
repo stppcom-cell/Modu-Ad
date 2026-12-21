@@ -1,0 +1,72 @@
+/* 홈 화면 컬러 컨셉: 위쪽은 연한 하늘색, 아래쪽은 연한 초록 (마이 화면과 같은 분위기) */
+.page.home { position: relative; background: linear-gradient(180deg, #b9ecff 0, #d3f4ff 260px, #e6f8f8 560px, #e4f8ec 900px, #d6f3e2 100%); padding-bottom: calc(var(--nav-h) + var(--safe-b) + 150px); }
+.page.home > :not(.tabbar):not(.me-hills) { position: relative; z-index: 1; }
+.page.home .topbar { background: linear-gradient(180deg, #e3f8ffF5, #f3fcffEE); border-bottom: 0; box-shadow: 0 2px 14px rgba(40, 130, 190, .12); }
+.page.home .searchbar .input { background: #ffffffcc; border-color: #cfeaf6; }
+
+/* 큰 배너: 하늘 + 구름 + 초록 언덕 */
+.page.home .hero-banner { background: linear-gradient(180deg, #a9e6ff 0%, #d4f5ff 58%, #cdf2dc 100%); box-shadow: 0 6px 20px rgba(40, 130, 190, .14); overflow: hidden; }
+.page.home .hero-banner::before { content: ''; position: absolute; inset: 0; z-index: 0; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 200'><g fill='%23fff' opacity='.85'><path d='M70 90a24 24 0 0 1 0-48 34 34 0 0 1 64-6 26 26 0 0 1 40 22 20 20 0 0 1-4 32z'/><path d='M360 60a20 20 0 0 1 2-40 28 28 0 0 1 54-4 22 22 0 0 1 34 18 17 17 0 0 1-4 26z'/></g></svg>") no-repeat 50% 6% / 34% auto; pointer-events: none; }
+.page.home .hero-banner::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; z-index: 0; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 80' preserveAspectRatio='none'><path d='M0 80V44c34-22 72-20 104-2 34-20 74-22 110-4 34-14 74-8 106 8 30-8 56-6 80 6v28z' fill='%23bff0d4'/><path d='M0 80V60c40-16 84-12 124 4 44-14 90-12 132 2 50-10 92-4 144 10v4z' fill='%23a6e6c4'/></svg>") no-repeat bottom / 100% 100%; pointer-events: none; }
+.page.home .hero-banner .hb-text h2 { color: #17325f; }
+.page.home .hero-banner .hb-text small { color: #3d5a7a; }
+
+/* 카드·칩: 부드러운 흰색 + 연한 하늘색 테두리 */
+.page.home .mid-attend .card, .page.home .attend-card, .page.home .hpanel { background: #ffffffF0; border: 1px solid #d6edf8; border-radius: 24px; box-shadow: 0 4px 16px rgba(40, 130, 190, .1); }
+.page.home .cchip { border-color: #cfe8f5; background: #ffffffE8; box-shadow: 0 2px 8px rgba(40, 130, 190, .08); }
+.page.home .cchip.sel { background: var(--primary); border-color: var(--primary); color: #fff; }
+.page.home .home-cta { box-shadow: 0 6px 16px rgba(20, 150, 170, .28); }
+
+/* "무료 광고 등록하기" 계열 버튼은 모두 홈 컨셉(하늘색 → 초록) 으로 */
+.page.home .hb-btns .btn.primary, .page.home .top-cta, .page.home .side-promo .btn.primary {
+  background: linear-gradient(90deg, #1ea7e1, #22b573); border-color: transparent; color: #fff; box-shadow: 0 5px 14px rgba(20, 150, 170, .25); text-shadow: 0 1px 2px rgba(0, 70, 80, .22);
+}
+.page.home .hb-btns .btn.primary:hover, .page.home .top-cta:hover, .page.home .side-promo .btn.primary:hover { filter: brightness(1.05); }
+
+/* 친구 추천 혜택 카드 (등록 버튼 아래, 가끔만) — 비어 있으면 자리도 차지하지 않아요 */
+.ref-nudge-slot:empty { display: none; }
+.ref-nudge { position: relative; margin: 10px 16px 0; padding: 14px 40px 14px 16px; border-radius: 18px; background: #ffffffF2; border: 1px solid #bfe9d6; box-shadow: 0 4px 14px rgba(30, 160, 140, .14); }
+.ref-nudge .rn-t { display: block; color: #0f6a52; font-size: 15px; }
+.ref-nudge .rn-d { margin: 4px 0 10px; color: #3d5a7a; font-size: 13px; line-height: 1.45; }
+.ref-nudge .rn-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 800; color: #fff; background: linear-gradient(90deg, #1ea7e1, #22b573); cursor: pointer; }
+.ref-nudge .rn-x { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; background: none; color: #6b7f93; font-size: 15px; cursor: pointer; }
+@media (min-width: 768px) { .ref-nudge { margin: 12px 20px 0; } }
+
+/* 글·댓글 속 자동 링크 */
+.auto-link { color: #0b66c3; text-decoration: underline; word-break: break-all; }
+.auto-link:hover { color: #084b92; }
+.contact-val .auto-link { color: inherit; }
+
+/* 관리자: 인기 검색어 삭제 ✕ */
+.srow-wrap { display: flex; align-items: center; gap: 4px; }
+.srow-wrap .srow { flex: 1; min-width: 0; }
+.srow-del { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: #fdecec; color: #c0392b; font-size: 13px; cursor: pointer; }
+
+.page.home .hsec-head h3 { color: #17325f; }
+
+/* 아래 초록 언덕 */
+.page.home .me-hills { bottom: 0; height: 130px; }
+
+/* 폰: 화면 맨 위·아래(당겨서 늘어나는 여백 포함)도 하늘색 → 연한 초록 */
+@media (max-width: 767px) {
+  html { background: linear-gradient(180deg, #b9ecff 0, #d3f4ff 30%, #e4f8ec 70%, #d6f3e2 100%) fixed; }
+  body { background: transparent; }
+  .page.home .topbar { background: linear-gradient(180deg, #b9ecffF5, #d3f4ffEE); }
+}
+
+/* ===== 글자체: 제목·이름·바로가기는 둥글둥글한 "주아(Jua)" 글꼴 (본문은 기존 Pretendard) ===== */
+:root { --jua: 'Jua', 'Pretendard Variable', 'Noto Sans KR', system-ui, sans-serif; }
+.brand-name, .hb-text h2, .login h1, .me2-name, .me2-foot .brand-line b, .me-tile .lb, .me-row .lb, .hsec-head h3, .side-brand .brand-name, .sheet-head strong {
+  font-family: var(--jua); font-weight: 400; letter-spacing: -.2px;
+}
+.brand-sub, .brand small { font-family: var(--jua); font-weight: 400; }
+
+.page.home .me2-foot { margin: 22px 0 0; }
+
+/* 댓글 단 사람(아바타·이름)을 누르면 프로필이 열려요 / 글쓴이 아바타 크게 */
+.comment .c-av { border: 0; background: none; padding: 0; line-height: 0; cursor: pointer; flex: none; }
+.comment .c-nick { border: 0; background: none; padding: 0; font: inherit; font-weight: 800; color: inherit; cursor: pointer; }
+.comment .c-nick:hover { text-decoration: underline; }
+.author-chip.big { gap: 12px; padding: 6px 18px 6px 6px; border-radius: 26px; }
+.author-chip.big b { font-size: 18px; }
+.prof-sheet .prof-av { border-radius: 32px; }

@@ -4,17 +4,20 @@ import { state } from './state.js';
 import { initSupabase, sb } from './lib/supabase.js';
 import { loadBasics } from './services/api.js';
 import { loadMyProfile, setupNativeDeepLinks } from './services/auth.js';
-import { route, startRouter, render as rerender } from './router.js';
+import { route, startRouter, render as rerender, go, currentPath } from './router.js';
 import { toast } from './lib/dom.js';
 import { friendlyError } from './lib/errors.js';
 import { signOut } from './services/auth.js';
 import { mountWebHeader } from './components/webHeader.js';
+import { setupNavAutoHide } from './lib/navAutoHide.js';
 
 const app = document.getElementById('app');
 const splash = document.getElementById('splash');
 // 스플래시(앱 아이콘 화면)는 최소 1.2초 보여줘요
 const splashStart = Date.now();
 const hideSplash = () => setTimeout(() => splash?.remove(), Math.max(0, 1200 - (Date.now() - splashStart)));
+
+setupNavAutoHide();   // 아래로 내리면 하단 메뉴 숨김, 맨 위에서 다시 보임
 
 route('/login', () => import('./views/login.js'));
 route('/onboarding', () => import('./views/onboarding.js'));
@@ -103,7 +106,11 @@ async function boot() {
       await rerender();
     } else if (event === 'SIGNED_OUT') {
       state.profile = null;
-      await rerender();
+      state.homeCache = null;
+      // 로그아웃하면 로그인(가입) 화면으로 쫓아내지 않고 둘러보기(홈)로 가요. 홈과 글 보기는 로그인 없이 볼 수 있어요
+      const path = currentPath().split('?')[0];
+      if (path === '/login' || path === '/home' || path.startsWith('/post/')) await rerender();
+      else go('/home', { replace: true });
     }
   });
 

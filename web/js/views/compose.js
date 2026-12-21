@@ -50,9 +50,9 @@ export async function render() {
         state.categories.map((c) => h('button', { class: `chip cat ${d.category === c.id ? 'sel' : ''}`, onclick: () => { d.category = d.category === c.id ? null : c.id; drawOptions(); } }, c.name))),
       cat ? '' : h('p', { class: 'hint', style: { marginTop: '6px' } }, '선택하지 않아도 돼요.'),
       h('button', { class: 'opt-row', onclick: async () => {
-        const r = await pickRegion({ value: d.region, minLevel: 1, title: '노출 지역 (시·구·동 어디든 선택)' });
+        const r = await pickRegion({ value: d.region === 'ALL' ? null : d.region, minLevel: 1, title: '노출 지역 (시·구·동 어디든 선택)', allowNationwide: true });
         if (r) { d.region = r; drawOptions(); }
-      } }, icon('target', 20), h('span', null, '노출 지역'), h('span', { class: 'val' }, regionFull(d.region))));
+      } }, icon('target', 20), h('span', null, '노출 지역'), h('span', { class: 'val' }, d.region === 'ALL' ? '전국 (모든 지역에 노출)' : regionFull(d.region))));
   }
 
   function drawCostBox() {

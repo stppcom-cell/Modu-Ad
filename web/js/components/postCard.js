@@ -52,7 +52,7 @@ export function postCard(p, { onChanged } = {}) {
       h('div', { class: 'foot' },
         h('div', { class: 'by' },
           avatarFull(p.avatar, 44, avBg(p.author_id)),
-          h('span', { class: 't' }, h('b', null, p.nickname || '이웃'), ` · ${p.region_name || ''}${p.created_at ? ` · ${timeAgo(p.created_at)}` : ''}`)),
+          h('span', { class: 't' }, h('b', null, p.nickname || '이웃'), ` · ${p.region_name || '전국'}${p.created_at ? ` · ${timeAgo(p.created_at)}` : ''}`)),
         likeBtn,
         h('span', { class: 'stat' }, icon('comment', 16), fmtNum(p.comment_count)))));
 }
