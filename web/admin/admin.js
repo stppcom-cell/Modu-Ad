@@ -99,8 +99,22 @@ async function load() {
                 try { const now = await api.adminGrant(u.id, v); pts.textContent = `${num(now)}P`; amt.value = ''; toast('완료'); } catch { toast('실패했어요 (한도 ±1,000,000, 잔액 부족 확인)'); }
               } }, '지급', ico('go')))));
   };
+  // 목록 맨 밑("더 보기" 자리)이 화면에 보이면 다음 묶음을 자동으로 불러와요. 버튼은 그대로 남겨 둬요(자동이 안 되는 기기용)
+  function autoMore(btn, loadMore) {
+    if (!('IntersectionObserver' in window)) return;
+    let busy = false;
+    const io = new IntersectionObserver(async (entries) => {
+      if (busy || btn.classList.contains('hidden') || !entries.some((e) => e.isIntersecting)) return;
+      busy = true;
+      try { await loadMore(); } finally { busy = false; io.unobserve(btn); io.observe(btn); }   // 아직 맨 밑이 보이면 한 번 더
+    }, { rootMargin: '300px' });
+    io.observe(btn);
+  }
   let offset = 0;
+  let usersBusy = false;
   async function drawUsers(more = false) {
+    if (more && usersBusy) return;   // 불러오는 중에 같은 요청이 또 나가지 않게
+    usersBusy = true;
     if (!more) { offset = 0; userList.replaceChildren(h('p', { class: 'adm-note' }, '불러오는 중…')); }
     try {
       const rows = await api.adminMembers(q.value.trim(), sortSel.value, offset);
@@ -116,7 +130,8 @@ async function load() {
       countEl.replaceChildren('총 ', h('em', null, num(total)), '명 중 ', h('em', null, num(Math.min(offset, total))), '명 표시');
       moreBtn.classList.toggle('hidden', offset >= total);
       updateLive();
-    } catch { userList.replaceChildren(h('p', { class: 'adm-note' }, '불러오지 못했어요. (033 SQL 을 Supabase 에서 실행했는지 확인해 주세요)')); }
+    } catch { moreBtn.classList.add('hidden'); userList.replaceChildren(h('p', { class: 'adm-note' }, '불러오지 못했어요. (033 SQL 을 Supabase 에서 실행했는지 확인해 주세요)')); }
+    finally { usersBusy = false; }
   }
   function updateLive() {   // 지금 화면에 보이는 회원 중 최근 24시간 안에 접속한 사람 수
     const n = userList.querySelectorAll('.adm-live:not(.off)').length;
@@ -124,6 +139,7 @@ async function load() {
   }
   // ----- 댓글 탭 -----
   let cOffset = 0;
+  let commentsBusy = false;
   const commentCard = (c) => {
     const row = h('div', { class: 'adm-cm' },
       h('div', { class: 'cm-top' },
@@ -141,6 +157,8 @@ async function load() {
     return row;
   };
   async function drawComments(more = false) {
+    if (more && commentsBusy) return;
+    commentsBusy = true;
     if (!more) { cOffset = 0; commentList.replaceChildren(h('p', { class: 'adm-note' }, '불러오는 중…')); }
     try {
       const rows = await api.adminComments(cq.value.trim(), cOffset);
@@ -152,7 +170,8 @@ async function load() {
       commentCount.dataset.total = String(total);
       commentCount.replaceChildren('총 ', h('em', null, num(total)), '개 중 ', h('em', null, num(Math.min(cOffset, total))), '개 표시');
       commentMore.classList.toggle('hidden', cOffset >= total);
-    } catch { commentList.replaceChildren(h('p', { class: 'adm-note' }, '불러오지 못했어요. (043 SQL 을 Supabase 에서 실행했는지 확인해 주세요)')); }
+    } catch { commentMore.classList.add('hidden'); commentList.replaceChildren(h('p', { class: 'adm-note' }, '불러오지 못했어요. (043 SQL 을 Supabase 에서 실행했는지 확인해 주세요)')); }
+    finally { commentsBusy = false; }
   }
   cq.addEventListener('input', (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => drawComments(), 400); }; })());
   commentsPane.append(h('div', { class: 'adm-tools' }, h('label', { class: 'adm-search' }, ico('search'), cq)), h('div', { class: 'adm-count' }, ico('chat'), commentCount), commentList, h('div', { style: { height: '8px' } }), commentMore);
@@ -193,5 +212,7 @@ async function load() {
     tabsEl, reportsPane, usersPane, commentsPane);
   draw();
   drawUsers();
+  autoMore(moreBtn, () => drawUsers(true));
+  autoMore(commentMore, () => drawComments(true));
 }
 load().catch(() => lock('불러오지 못했어요.'));
