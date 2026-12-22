@@ -126,3 +126,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // 앱 파일을 기기에 저장해서 재방문 시 데이터 사용량을 줄여요 (sw.js)
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+// 안전장치: 혹시 어디선가 멈춰도 8초 뒤에는 시작 그림을 치워서 화면이 보이게 해요
+setTimeout(() => document.getElementById('splash')?.remove(), 8000);

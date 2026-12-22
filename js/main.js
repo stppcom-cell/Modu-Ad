@@ -118,15 +118,14 @@ async function boot() {
   if (wh) mountWebHeader(wh);   // PC 위쪽 메뉴 (폰에서는 CSS 로 숨겨져요)
   await startRouter(app, guard);
   hideSplash();
-  // 접속 신호는 덤 기능이라, 문제가 생겨도 앱 시작을 막지 않게 따로 불러와요
-  import('./services/presence.js').then((m) => m.startPresence()).catch(() => {});
 }
 
 boot().catch(() => setupScreen('앱을 시작하지 못했어요. 새로고침 해 주세요.'));
-// 안전장치: 혹시 어디선가 멈춰도 8초 뒤에는 시작 그림을 치워서 화면이 보이게 해요
-setTimeout(() => document.getElementById('splash')?.remove(), 8000);
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // 앱 파일을 기기에 저장해서 재방문 시 데이터 사용량을 줄여요 (sw.js)
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+// 안전장치: 혹시 어디선가 멈춰도 8초 뒤에는 시작 그림을 치워서 화면이 보이게 해요
+setTimeout(() => document.getElementById('splash')?.remove(), 8000);
