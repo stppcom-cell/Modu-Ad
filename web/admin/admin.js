@@ -12,7 +12,7 @@ const REASON = { spam: '스팸', illegal: '불법', abuse: '욕설/비방', frau
 function lock(msg, withBack = true) {
   app.replaceChildren(h('div', { class: 'adm-lock' },
     h('h2', null, '🔒 관리자 전용'), h('p', { class: 'muted', style: { margin: '10px 0' } }, msg),
-    withBack ? h('a', { class: 'btn ghost', href: './' }, '앱으로 돌아가기') : ''));
+    withBack ? h('a', { class: 'btn ghost', href: '../' }, '앱으로 돌아가기') : ''));
 }
 
 async function load() {
@@ -186,7 +186,7 @@ async function load() {
   app.replaceChildren(
     h('div', { class: 'adm-hero' }, myAv,
       h('div', { class: 'adm-title' }, h('h1', null, '참말로유'), h('span', { class: 'pill' }, ico('crown'), '관리자 페이지')),
-      h('a', { class: 'adm-back', href: './' }, ico('home'), '앱으로')),
+      h('a', { class: 'adm-back', href: '../' }, ico('home'), '앱으로')),
     h('div', { class: 'adm-kpis' },
       ...[['users', 'k1', '회원 수', stats.users], ['mega', 'k2', '광고 수', stats.posts], ['eyeoff', 'k3', '숨김 글', stats.hidden_posts], ['warn', 'k4', '미처리 신고', stats.open_reports]]
         .map(([ic, k, label, v]) => h('div', { class: `adm-kpi ${k}` }, ico(ic), h('div', null, h('small', null, label), h('b', null, num(v)))))),
