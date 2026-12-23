@@ -2,6 +2,7 @@
 // 그림은 아바타 팩(js/avatar/avatar-widget.js)이 그려 줘요. 이 파일은 그 그림을 상자 크기에 맞춰 넣기만 해요.
 // 얼굴만 자르지 않고 머리부터 신발까지 전체가 보여요.
 import { h } from '../lib/dom.js';
+import { avatarCanvas } from './avatarCanvas.js';
 
 function figure(av, boxW, boxH) {
   const AS = window.AvatarSystem;
@@ -9,7 +10,7 @@ function figure(av, boxW, boxH) {
   if (!AS) return inner;
   const W = Math.min(boxW, boxH / 1.35);   // 그림은 가로:세로 = 1:1.35 → 상자 안에 꽉 차게
   Object.assign(inner.style, { width: `${W}px`, height: `${W * 1.35}px`, left: `${(boxW - W) / 2}px`, top: `${(boxH - W * 1.35) / 2}px` });
-  inner.innerHTML = AS.render(av || {}, W);   // 팩이 값을 검사(clean)한 뒤 만든 그림이라 안전해요
+  inner.append(avatarCanvas(AS.render(av || {}, W), W, W * 1.35));   // 어두운 모드에서 색이 안 바뀌게 canvas 로
   return inner;
 }
 
