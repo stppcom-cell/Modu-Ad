@@ -3,7 +3,7 @@
 import { h, toast, timeAgo, confirmDialog } from '../js/lib/dom.js';
 import { initSupabase, sb } from '../js/lib/supabase.js';
 import { state } from '../js/state.js';
-import { avatarCanvas } from '../js/components/avatarCanvas.js';
+import { avatarPhoto } from '../js/components/avatarCanvas.js';
 import * as api from '../js/services/api.js';
 import { ico, mascot } from './adminIcons.js';
 
@@ -65,7 +65,7 @@ async function load() {
   const faceOf = (av, w = 96) => {
     const box = h('span', { class: 'face' });
     const AS = window.AvatarSystem;
-    if (AS) { const c = avatarCanvas(AS.render(av || {}, w), w, w * 1.35); Object.assign(c.style, { width: '100%', height: '100%', objectFit: 'contain' }); box.append(c); }   // 팩이 값을 검사(clean)해서 만든 그림이라 안전해요
+    if (AS) { const c = avatarPhoto(AS.render(av || {}, w), w, w * 1.35); Object.assign(c.style, { width: '100%', height: '100%', objectFit: 'cover' }); box.append(c); }   // 팩이 값을 검사(clean)해서 만든 그림이라 안전해요
     return box;
   };
   const LIVE_MS = 24 * 3600 * 1000;   // 최근 24시간 안에 접속(앱을 연) 기록이 있으면 "활동중" (앱을 열 때 이미 기록돼서 서버 비용 추가 0)
@@ -201,7 +201,7 @@ async function load() {
   try {
     const { data: me } = await sb().rpc('get_my_profile');
     const mine = Array.isArray(me) ? me[0] : me;
-    if (mine && window.AvatarSystem) { myAv = h('span', { class: 'adm-me' }); const c = avatarCanvas(window.AvatarSystem.render(mine.avatar || {}, 96), 96, 96 * 1.35); Object.assign(c.style, { width: '100%', height: '100%', objectFit: 'contain' }); myAv.append(c); }
+    if (mine && window.AvatarSystem) { myAv = h('span', { class: 'adm-me' }); const c = avatarPhoto(window.AvatarSystem.render(mine.avatar || {}, 96), 96, 96 * 1.35); Object.assign(c.style, { width: '100%', height: '100%', objectFit: 'cover' }); myAv.append(c); }
   } catch { /* 기본 마스코트 */ }
   app.replaceChildren(
     h('div', { class: 'adm-hero' }, myAv,
