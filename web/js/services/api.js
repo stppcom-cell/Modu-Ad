@@ -21,10 +21,22 @@ export async function loadBasics() {
 }
 
 // ----- 피드 -----
-export const getFeed = (p) => rpc('get_feed', {
+export const getFeed = async (p) => withLiked(await rpc('get_feed', {
   p_tab: null, p_category: p.category ?? null, p_region: p.region ?? null, p_query: p.query ?? null,
   p_cursor_rank: p.cursorRank ?? null, p_cursor_at: p.cursorAt ?? null, p_limit: 20,
-});
+}));
+
+// 목록의 글 중 "내가 하트를 누른 글"을 표시해요 (목록 1번당 조회 1번, 서버 규칙상 내 기록만 읽혀요)
+async function withLiked(rows) {
+  try {
+    const uid = (await sb().auth.getSession()).data.session?.user?.id;
+    if (!uid || !rows?.length) return rows;
+    const { data } = await sb().from('likes').select('post_id').eq('user_id', uid).in('post_id', rows.map((r) => r.id));
+    const mine = new Set((data || []).map((l) => l.post_id));
+    rows.forEach((r) => { r.liked = mine.has(r.id); });
+  } catch { /* 하트 표시를 못 가져와도 목록은 보여 줘요 */ }
+  return rows;
+}
 
 export async function getPost(id) {
   const rows = await rpc('get_post', { p_id: id });
