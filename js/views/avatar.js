@@ -5,6 +5,7 @@ import { h, toast, fmtNum } from '../lib/dom.js';
 import { state, emit } from '../state.js';
 import { setPoints } from '../services/auth.js';
 import { loadPrices, loadOwned, buyItem, saveAvatar, setItemPrice } from '../services/avatarApi.js';
+import { replaceAvatarSvgs } from '../components/avatarCanvas.js';
 import { subbar } from '../components/tabbar.js';
 import { friendlyError } from '../lib/errors.js';
 
@@ -25,6 +26,9 @@ export async function render() {
       const ownedSet = new Set(await loadOwned());
       let points = admin ? UNLIMITED : (state.profile.points || 0);
       editorBox.replaceChildren();
+
+      // 꾸미기 도구가 새로 그릴 때마다 canvas 로 바꿔요 (어두운 모드 대비)
+      new MutationObserver(() => replaceAvatarSvgs(editorBox)).observe(editorBox, { childList: true, subtree: true });
 
       const editor = window.AvatarEditor.mount(editorBox, {
         state: state.profile.avatar || {},
