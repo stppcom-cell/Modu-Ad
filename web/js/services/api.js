@@ -81,10 +81,11 @@ export const notifyShare = (postId) => rpc('notify_share', { p_post_id: postId }
 export const claimViewReward = (postId) => rpc('claim_view_reward', { p_post_id: postId });
 export const getViewRewardStatus = (postId) => rpc('get_view_reward_status', { p_post_id: postId });
 
-export async function addComment(postId, content) {
-  const { error } = await sb().from('comments').insert({ post_id: postId, author_id: state.profile.id, content });
+export async function addComment(postId, content, parentId) {
+  const { error } = await sb().from('comments').insert({ post_id: postId, author_id: state.profile.id, content, ...(parentId ? { parent_id: parentId } : {}) });
   if (error) throw error;
 }
+export const toggleCommentLike = (id) => rpc('toggle_comment_like', { p_comment_id: id });
 export async function deleteComment(id) {
   const { error } = await sb().from('comments').delete().eq('id', id);
   if (error) throw error;

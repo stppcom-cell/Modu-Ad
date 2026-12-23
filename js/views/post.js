@@ -13,6 +13,7 @@ import { friendlyError } from '../lib/errors.js';
 import { loadRegions, getRegion, regionFull } from '../lib/regions.js';
 import { pickRegion } from '../components/regionPicker.js';
 import { linkify } from '../lib/linkify.js';
+import { commentList } from '../components/comments.js';
 import { back, go } from '../router.js';
 import { shareLink } from '../lib/share.js';
 
@@ -92,35 +93,23 @@ export async function render({ params }) {
       } catch (e) { toast(friendlyError(e)); }
     });
 
-    const commentsBox = h('div');
     const input = h('textarea', { class: 'textarea', placeholder: '댓글을 남겨 보세요. (최대 500자)', maxlength: 500, rows: 3, 'aria-label': '댓글' });
     const cmtCount = h('span', { class: 'hint' }, '0/500');
     input.addEventListener('input', () => { cmtCount.textContent = `${input.value.length}/500`; });
     const sendBtn = h('button', { class: 'btn primary' }, '댓글 등록');
 
     const isAdmin = !!state.profile?.is_admin;   // 관리자 표시는 화면용일 뿐, 실제 삭제 권한은 서버가 판단해요
-    async function loadComments() {
-      try {
-        const rows = await api.getComments(post.id);
-        clear(commentsBox);
-        if (!rows.length) add(commentsBox, h('p', { class: 'muted small', style: { padding: '10px 0' } }, '첫 댓글을 남겨 보세요.'));
-        rows.forEach((c) => add(commentsBox, h('div', { class: 'comment' },
-          h('button', { class: 'c-av', 'aria-label': `${c.nickname} 프로필 보기`, onclick: () => showProfile(c.author_id) }, avatarFull(c.avatar, 52, avBg(c.author_id))),
-          h('div', { class: 'c-body' },
-            h('div', { class: 'c-name' }, h('button', { class: 'c-nick', onclick: () => showProfile(c.author_id) }, c.nickname), h('span', { class: 'muted small', style: { marginLeft: '6px', fontWeight: 400 } }, timeAgo(c.created_at))),
-            h('div', { class: 'c-text' }, ...linkify(c.content))),
-          (c.is_mine || isAdmin) ? h('button', { class: 'icon-btn', 'aria-label': '댓글 삭제', onclick: async () => {
-            if (!(await confirmDialog('댓글을 삭제할까요?', { okText: '삭제', danger: true }))) return;
-            try { await api.deleteComment(c.id); post.comment_count -= 1; loadComments(); } catch (e) { toast(friendlyError(e)); }
-          } }, icon('trash', 18)) : '')));
-      } catch (e) { toast(friendlyError(e)); }
-    }
+    const countText = () => `댓글 ${fmtNum(post.comment_count)}`;
+    const cmtTop = h('span', null, countText());
+    const cmtHead = h('div', { class: 'd-h' }, countText());
+    const onCount = (n) => { post.comment_count = Math.max(0, post.comment_count + n); cmtTop.textContent = countText(); cmtHead.textContent = countText(); };
+    const comments = commentList({ postId: post.id, isAdmin, needLogin, showProfile: (uid) => showProfile(uid), onCount });
     sendBtn.addEventListener('click', async () => {
       if (needLogin()) return;
       const text = input.value.trim();
       if (!text) return;
       sendBtn.disabled = true;
-      try { await api.addComment(post.id, text); input.value = ''; cmtCount.textContent = '0/500'; post.comment_count += 1; await loadComments(); } catch (e) { toast(friendlyError(e)); } finally { sendBtn.disabled = false; }
+      try { await api.addComment(post.id, text); input.value = ''; cmtCount.textContent = '0/500'; onCount(1); await comments.load(); } catch (e) { toast(friendlyError(e)); } finally { sendBtn.disabled = false; }
     });
 
     // 남의 글 버튼: 신고 · 작성자 차단 · (관리자) 삭제 — 위치 아래에 버튼으로 보여요. (내 글은 아래 수정/삭제 버튼)
@@ -347,7 +336,7 @@ export async function render({ params }) {
             avatarFull(post.avatar, wide ? 88 : 48, avBg(post.author_id)), h('b', null, post.nickname))),   // 웹(넓은 화면)은 글쓴이 아바타를 크게
         h('div', { class: 'post-actions' },
           h('span', { class: 'like-wrap' }, likeBtn),
-          h('span', { class: 'stat-mini' }, icon('comment', 17), `댓글 ${fmtNum(post.comment_count)}`),
+          h('span', { class: 'stat-mini' }, icon('comment', 17), cmtTop),
           viewEl,
           h('button', { class: 'share-btn', 'aria-label': '공유', onclick: async () => { const tt = splitPost(post.content).title; const shared = await shareLink({ title: tt || '참말로유', text: `[참말로유] ${tt || '새 광고'}`, url: `${state.config.APP_URL || location.origin}/#/post/${post.id}` });
             if (shared && state.profile && post.author_id !== state.profile.id) api.notifyShare(post.id).catch(() => {});   // 글쓴이에게 공유 알림 (실패해도 무시)
@@ -359,11 +348,11 @@ export async function render({ params }) {
         actionBox,
         ownerBox)),
       h('div', { class: 'detail-sheet comments-card' },
-        h('div', { class: 'd-h' }, `댓글 ${fmtNum(post.comment_count)}`),
+        cmtHead,
         input, h('div', { class: 'row between', style: { margin: '4px 0 10px' } }, cmtCount, sendBtn),
-        commentsBox));
+        comments.el));
 
-    loadComments();
+    comments.load();
   })();
 
   return { el: root, cleanup: () => { cleanups.forEach((f) => f()); } };
