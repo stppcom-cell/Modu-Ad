@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 투명한 시작 화면: 안드로이드 자동 시작 화면(아이콘/색 화면)을 띄우지 않고, 큰 그림(웹)만 보여줘요 -->
+    <style name="LaunchTheme" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

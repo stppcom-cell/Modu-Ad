@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.chamarou.twa'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.chamarou.twa'
+        minSdk 21
+        targetSdk 36
+        versionCode 4          // 새로 올릴 때마다 1씩 올려요
+        versionName '1.0.3'
+    }
+    // 서명 설정은 일부러 넣지 않았어요. 서명은 내 컴퓨터에서 해요 (keystore 를 GitHub 에 올리지 않기 위해)
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2'
+    implementation 'androidx.core:core:1.13.1'
+}

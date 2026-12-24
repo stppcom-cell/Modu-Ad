@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_bg">#0a9cff</color>   <!-- 큰 시작 그림의 맨 위 파랑 -->
+    <color name="status_bar">#b9ecff</color>
+    <color name="nav_bar">#d6f3e2</color>
+</resources>
