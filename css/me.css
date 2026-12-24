@@ -98,5 +98,3 @@ button.st:active { opacity: .7; }
   .page.me2 { padding-bottom: 170px; }
   .me-hills { bottom: 0; }
 }
-
-.me2-hero .avatar-full img { border-radius: 28px !important; }   /* 아바타 사진 모서리 */
