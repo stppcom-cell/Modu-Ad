@@ -100,3 +100,7 @@ h1, h2, h3, p { margin: 0; }
   body { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* 삼성 인터넷은 'only light' 를 무시해요. HTML 의 meta 는 "light dark"(다크 지원)로 알리고,
+   실제 색은 여기서 항상 밝은 화면으로 유지해요. */
+@media (prefers-color-scheme: dark) { :root { color-scheme: only light; } }
